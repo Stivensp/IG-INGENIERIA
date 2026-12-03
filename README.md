@@ -108,7 +108,7 @@ ETHOS IA/
 │       ├── components/       Layout, componentes UI, ilustraciones SVG
 │       ├── lib/              Cliente API, estado global, alertas, formato COP
 │       └── styles/           Design system (tokens y componentes)
-└── documentacion/            Análisis del reto y decisiones de diseño
+└── doc/                      Análisis del reto, decisiones de diseño y mapa de arquitectura
 ```
 
-Detalle de decisiones en [documentacion/arquitectura_y_decisiones.md](documentacion/arquitectura_y_decisiones.md).
+Detalle de decisiones en [doc/arquitectura_y_decisiones.md](doc/arquitectura_y_decisiones.md) · mapa interactivo en [doc/arquitectura.html](doc/arquitectura.html).

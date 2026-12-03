@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arquitectura de Ethos IA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  trabajo: un manual técnico para alguien que empieza de cero, claro y denso
+   IDEA   el plano de obra del sistema: tres zonas (navegador, servidor, disco) como lotes de un terreno
+   PICTURE mapa interactivo de los 40 archivos que importan, con sus conexiones al tocarlos
+   COLOUR los del propio proyecto: fondo cálido #F3F2EC, tinta azul noche, azul (navegador), oliva (servidor), café (disco), terracota para lo seleccionado
+   TYPE   Inter 800 títulos + Inter texto + JetBrains Mono para nombres de archivo
+   LAYOUT título corto arriba, mapa a todo el ancho, ficha del archivo debajo; luego bandas temáticas */
+:root{color-scheme:light dark;
+--bg:light-dark(#F3F2EC,#0B142B);--ink:light-dark(#0B142B,#ECEAE2);--mut:light-dark(#5D6270,#A6ACBB);
+--card:light-dark(#FFFFFF,#121D38);--line:light-dark(#DEDBD0,#2A375C);--soft:light-dark(#E9E7DF,#18254A);
+--azul:light-dark(#1F6F91,#74C6EC);--azulf:light-dark(#E2F0F7,#10294A);
+--oliva:light-dark(#5B7413,#BACD45);--olivaf:light-dark(#EDF1D5,#1E2C1C);
+--cafe:light-dark(#6C3B1F,#E3A57E);--cafef:light-dark(#F4E7DC,#33231E);
+--acc:light-dark(#C05A2E,#FF9C6E);--accf:light-dark(#FBE6DA,#3E2420);
+--verde:#5A7F3E;--amar:#D79A26;--rojo:#C05A2E}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,50px);line-height:1.05;letter-spacing:-.025em;margin:0 0 12px;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(26px,3vw,36px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px;font-weight:800;text-wrap:balance}
+h3{font-size:19px;line-height:1.25;margin:0 0 6px;font-weight:700}
+p{margin:0 0 12px;max-width:72ch}
+.lede{font-size:18px;color:var(--mut);max-width:68ch}
+code,.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.88em;overflow-wrap:anywhere}
+code{background:var(--soft);padding:1px 6px;border-radius:6px}
+a{color:var(--azul)}
+.top{padding-bottom:18px}
+.toprow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;align-items:end}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:10px}
+.stat{border-top:2px solid var(--ink);padding-top:8px}
+.stat b{display:block;font-size:30px;line-height:1;font-weight:800;letter-spacing:-.02em}
+.stat span{font-size:13px;color:var(--mut)}
+nav.idx{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-block:1px solid var(--line)}
+.scroll{overflow-x:auto}
+nav.idx .scroll{display:flex;gap:4px;padding:8px max(4vw,16px);scrollbar-width:none}
+nav.idx a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;font-weight:500;padding:8px 12px;border-radius:999px;white-space:nowrap}
+nav.idx a:hover,nav.idx a:focus-visible{background:var(--soft);outline:none}
+@media(max-width:900px){nav.idx{position:static}}
+.mapbox{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.mapscroll{overflow-x:auto}
+#mapa{display:block;width:100%;min-width:900px;height:auto}
+#mapa .n{cursor:pointer}
+#mapa .n rect{fill:var(--card);stroke-width:1.5;transition:fill .15s}
+#mapa .n text{font:600 13px 'JetBrains Mono',monospace;fill:var(--ink);pointer-events:none}
+#mapa .n:hover rect,#mapa .n:focus rect{stroke-width:2.5}
+#mapa .n:focus{outline:none}
+#mapa .n.sel rect{fill:var(--acc);stroke:var(--acc)}
+#mapa .n.sel text{fill:#fff}
+#mapa .n.rel rect{fill:var(--accf);stroke:var(--acc)}
+#mapa .n.dim{opacity:.38}
+#mapa .zt{font:700 15px Inter,sans-serif}
+#mapa .st{font:600 13px Inter,sans-serif;fill:var(--mut)}
+#mapa .el{font:600 12px Inter,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--card);stroke-width:4px}
+.ficha{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:24px;padding:20px 22px;border-top:1px solid var(--line)}
+.ficha .ruta{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+.zona{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;margin-bottom:8px}
+.z-nav{background:var(--azulf);color:var(--azul)}.z-srv{background:var(--olivaf);color:var(--oliva)}.z-dsk{background:var(--cafef);color:var(--cafe)}
+.lbl{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:600 13px 'JetBrains Mono',monospace;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 11px;cursor:pointer;min-height:34px}
+.chip:hover,.chip:focus-visible{border-color:var(--acc);outline:none}
+.chip small{font-family:Inter,sans-serif;font-weight:500;color:var(--mut)}
+.hint{font-size:14px;color:var(--mut);padding:10px 22px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 18px}
+.hint i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;font-style:normal}
+.sec-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;margin-bottom:24px;align-items:end}
+.alt{background:var(--card);border-block:1px solid var(--line)}
+/* metro / analogía */
+.metro{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;padding-top:34px}
+.metro:before{content:'';position:absolute;left:4%;right:4%;top:14px;height:6px;border-radius:6px;background:linear-gradient(90deg,var(--azul) 0 28%,var(--oliva) 28% 72%,var(--cafe) 72%)}
+.est{position:relative}
+.est:before{content:'';position:absolute;top:-28px;left:50%;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:var(--card);border:5px solid var(--ink)}
+.est h3{font-size:16px;margin-top:4px;text-align:center}
+.est .f{font:600 13px 'JetBrains Mono',monospace;text-align:center;color:var(--mut);margin-bottom:6px}
+.est p{font-size:14px;line-height:1.5;color:var(--ink)}
+@media(max-width:900px){.metro{grid-template-columns:minmax(0,1fr);padding-top:0;padding-left:34px}.metro:before{left:8px;right:auto;top:8px;bottom:8px;width:6px;height:auto;background:linear-gradient(180deg,var(--azul) 0 28%,var(--oliva) 28% 72%,var(--cafe) 72%)}.est:before{top:2px;left:-37px;margin:0}.est h3,.est .f{text-align:left}}
+.glos{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px 28px;margin-top:28px}
+.glos div{border-top:1px solid var(--line);padding-top:10px}
+.glos b{display:block;font-size:16px}
+.glos span{font-size:15px;color:var(--mut)}
+/* árbol */
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+input[type=search]{font:16px Inter,sans-serif;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px;width:min(380px,100%)}
+input:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.t-git{background:var(--olivaf);color:var(--oliva)}.t-local{background:var(--azulf);color:var(--azul)}.t-ign{background:var(--soft);color:var(--mut)}.t-nuevo{background:var(--accf);color:var(--acc)}
+.tree{border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+.tr{display:grid;grid-template-columns:minmax(180px,330px) auto minmax(0,1fr);gap:6px 14px;align-items:baseline;padding:8px 16px;border-top:1px solid var(--line)}
+.tr:first-child{border-top:0}
+.tr .nm{font:600 14px 'JetBrains Mono',monospace;overflow-wrap:anywhere}
+.tr .nm.dir{color:var(--cafe)}
+.tr .ds{font-size:15px;color:var(--mut)}
+.tr.link{cursor:pointer}.tr.link:hover{background:var(--soft)}
+.tr.link .nm:after{content:' ↗';color:var(--acc);font-family:Inter}
+@media(max-width:700px){.tr{grid-template-columns:minmax(0,1fr) auto}.tr .ds{grid-column:1/-1}}
+/* viaje */
+.track{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));position:relative;margin:10px 0 24px}
+.track:before{content:'';position:absolute;left:5%;right:5%;top:17px;height:4px;background:var(--line);border-radius:4px}
+.lane{text-align:center;position:relative;font:600 12px 'JetBrains Mono',monospace;color:var(--mut);padding-top:42px;overflow-wrap:anywhere}
+.lane:before{content:'';position:absolute;top:8px;left:50%;margin-left:-11px;width:22px;height:22px;border-radius:50%;background:var(--card);border:3px solid var(--line);transition:all .25s}
+.lane.on{color:var(--ink)}.lane.on:before{background:var(--acc);border-color:var(--acc);transform:scale(1.35)}
+.lane.hecho:before{border-color:var(--acc)}
+.pasos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 18px}
+.paso{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer;text-align:left;font:inherit;color:inherit}
+.paso .num{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--soft)}
+.paso.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.paso.on .num{background:var(--acc);color:#fff}
+.paso h3{font-size:16px;margin:2px 0 4px}
+.paso p{font-size:14px;margin:0 0 6px;color:var(--mut)}
+.paso pre{margin:0;font:12.5px/1.5 'JetBrains Mono',monospace;background:var(--soft);padding:8px 10px;border-radius:8px;overflow-x:auto;white-space:pre}
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.sec{background:transparent;color:var(--ink)}
+@media(max-width:800px){.pasos{grid-template-columns:minmax(0,1fr)}.track{grid-template-columns:repeat(9,minmax(64px,1fr));min-width:600px}}
+/* capas */
+.capas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.capa{border-radius:16px;padding:18px;background:var(--olivaf)}
+.capa .mono{font-weight:600;font-size:15px}
+.capa ul{margin:10px 0 0;padding-left:18px;font-size:14px}
+.capa li{margin-bottom:6px}
+.capa li code{background:var(--card)}
+@media(max-width:1000px){.capas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.capas{grid-template-columns:minmax(0,1fr)}}
+.formatos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:22px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card)}
+.formatos div{padding:14px 16px;border-left:1px solid var(--line)}
+.formatos div:first-child{border-left:0}
+.formatos b{display:block;font-size:14px;color:var(--mut);font-weight:600}
+.formatos code{font-size:15px;background:none;padding:0}
+.formatos span{display:block;font-size:13px;color:var(--mut);margin-top:4px}
+@media(max-width:700px){.formatos{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.formatos div:nth-child(3){border-left:0}.formatos div:nth-child(n+3){border-top:1px solid var(--line)}}
+/* tablas */
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;font-weight:600;color:var(--mut);padding:8px 10px;border-bottom:2px solid var(--ink)}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 10px}
+.m{font:700 12px 'JetBrains Mono',monospace;padding:2px 7px;border-radius:6px;white-space:nowrap}
+.GET{background:var(--azulf);color:var(--azul)}.POST{background:var(--olivaf);color:var(--oliva)}.PUT,.PATCH{background:var(--cafef);color:var(--cafe)}.DELETE{background:var(--accf);color:var(--acc)}
+tr.grp td{font-weight:700;background:var(--soft);font-size:14px}
+@media(max-width:700px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0;text-align:right}.stack td:before{content:attr(data-l);color:var(--mut);font-weight:600;text-align:left;flex:none}.stack tr.grp td:before{content:none}}
+/* bd */
+.fig{position:relative;background:var(--card);border:1px solid var(--line);border-radius:20px;overflow-x:auto}
+#er{display:block;width:100%;min-width:860px;height:auto}
+#er text{font:13px 'JetBrains Mono',monospace;fill:var(--ink)}
+#er .tt{font-weight:700;font-size:14px}
+#er .pk{fill:var(--acc)}
+#er .fk{fill:var(--azul)}
+.cols2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.cols2,.sec-head,.toprow,.ficha{grid-template-columns:minmax(0,1fr)}}
+/* motor */
+.barras{display:grid;gap:12px}
+.br{display:grid;grid-template-columns:9.5em minmax(0,1fr) 6.5em 5.5em;gap:10px;align-items:center;font-size:14px}
+.br .nm{font-weight:600}
+.br .pista{display:grid;gap:3px}
+.br .p,.br .r{height:11px;border-radius:4px}
+.br .p{background:var(--azul)}
+.br .r{background:var(--oliva)}
+.br .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sem{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13px;white-space:nowrap}
+.sem:before{content:'';width:10px;height:10px;border-radius:50%;background:currentColor}
+.s-verde{color:var(--verde)}.s-amarillo{color:var(--amar)}.s-rojo{color:var(--rojo)}
+@media(max-width:560px){.br{grid-template-columns:minmax(0,1fr) auto}.br .pista{grid-column:1/-1;order:3}}
+.pila{display:flex;height:64px;border-radius:12px;overflow:hidden;margin:12px 0 8px}
+.pila div{display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden}
+.leyenda{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:8px 18px;font-size:14px}
+.leyenda b{display:block;font-variant-numeric:tabular-nums}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.big{font-size:clamp(30px,4vw,44px);font-weight:800;letter-spacing:-.02em;line-height:1}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.vaso{display:flex;height:44px;border-radius:10px;overflow:hidden;margin:10px 0;background:var(--soft)}
+.vaso div{display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;white-space:nowrap}
+/* frontend */
+.arbol{font-size:14px}
+.caja{border:1.5px solid var(--azul);border-radius:12px;padding:8px 10px 10px;margin-top:8px;background:color-mix(in srgb,var(--azulf) 50%,transparent)}
+.caja>b{font:600 13px 'JetBrains Mono',monospace;color:var(--azul)}
+.caja>span{color:var(--mut);margin-left:8px}
+.fila{display:flex;flex-wrap:wrap;gap:8px}
+.fila>.caja{flex:1 1 180px}
+.entorno{display:grid;gap:10px}
+.flujo{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.flujo .b{border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;font-size:14px}
+.flujo .b b{display:block;font-family:'JetBrains Mono',monospace;font-size:13px}
+.flujo .ar{color:var(--mut);font-weight:700}
+ol.num{padding-left:22px;margin:0}ol.num li{margin-bottom:8px}
+.obs{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.ob{border-left:4px solid var(--acc);background:var(--card);border-radius:0 14px 14px 0;padding:14px 16px}
+.ob.info{border-color:var(--azul)}
+.ob h3{font-size:16px}
+.ob p{font-size:15px;margin:0;color:var(--mut)}
+footer{font-size:14px;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="band top"><div class="wrap toprow">
+  <div>
+    <h1>Ethos IA por dentro: cada carpeta, cada archivo y cómo se hablan</h1>
+    <p class="lede">El sistema tiene dos mitades. Una interfaz en React que corre en tu navegador y solo muestra y envía datos, y un servidor en Python que hace <strong>todas</strong> las cuentas con precisión de centavos y las guarda en un archivo SQLite. Toca cualquier pieza del mapa para ver qué hace y con quién se conecta.</p>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>57</b><span>archivos en git</span></div>
+    <div class="stat"><b>38</b><span>endpoints de la API</span></div>
+    <div class="stat"><b>11</b><span>tablas en la base</span></div>
+    <div class="stat"><b>8</b><span>pantallas</span></div>
+    <div class="stat"><b>40</b><span>pruebas automáticas</span></div>
+  </div>
+</div></header>
+
+<nav class="idx" aria-label="Secciones"><div class="scroll">
+  <a href="#mapa-sec">Mapa</a><a href="#analogia">La idea</a><a href="#glosario">Glosario</a><a href="#carpetas">Carpetas</a><a href="#viaje">Viaje de un clic</a><a href="#backend">Backend</a><a href="#endpoints">Endpoints</a><a href="#datos">Base de datos</a><a href="#motor">Motor de cálculo</a><a href="#frontend">Frontend</a><a href="#estado">Estado y recargas</a><a href="#alertas">Alertas</a><a href="#arranque">Arranque</a><a href="#pruebas">Pruebas</a><a href="#reglas">Protecciones</a><a href="#ojo">Para vigilar</a>
+</div></nav>
+
+<section class="band" id="mapa-sec" style="padding-top:20px"><div class="wrap">
+  <div class="mapbox">
+    <div class="mapscroll"><svg id="mapa" viewBox="0 0 1200 650" role="img" aria-label="Mapa de los archivos del sistema agrupados en navegador, servidor y disco, con sus conexiones"></svg></div>
+    <div class="ficha" id="ficha" aria-live="polite"></div>
+    <div class="hint"><span><i style="background:var(--azul)"></i>Navegador (frontend)</span><span><i style="background:var(--oliva)"></i>Servidor (backend)</span><span><i style="background:var(--cafe)"></i>Disco y arranque</span><span><i style="background:var(--acc)"></i>Seleccionado y sus conexiones</span><span>Flecha = "usa a". En pantallas pequeñas el mapa se desliza de lado.</span></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="analogia"><div class="wrap">
+  <div class="sec-head">
+    <div><h2>La idea en una analogía: un restaurante</h2></div>
+    <p class="lede">Una petición recorre siempre la misma línea, de izquierda a derecha y de vuelta. Si entiendes estas siete estaciones, entiendes el sistema.</p>
+  </div>
+  <div class="metro">
+    <div class="est"><div class="f">pages/ + components/</div><h3>El salón</h3><p>Lo que ves y tocas: pantallas, botones, tablas. No cocina nada; solo toma tu pedido y te sirve el plato.</p></div>
+    <div class="est"><div class="f">lib/api.ts</div><h3>El mesero</h3><p>Lleva tu pedido a la cocina como texto JSON por HTTP y trae la respuesta. Una función por cada tipo de pedido.</p></div>
+    <div class="est"><div class="f">main.py</div><h3>La ventanilla</h3><p>Recibe el pedido, revisa que tenga sentido (números positivos, porcentajes de 0 a 100) y lo rechaza si no.</p></div>
+    <div class="est"><div class="f">servicio.py</div><h3>El jefe de cocina</h3><p>Saca los ingredientes de la despensa, se los pasa a la receta y emplata el resultado redondeado.</p></div>
+    <div class="est"><div class="f">calculos.py</div><h3>La receta</h3><p>Pura matemática: cantidades, subtotales, AIU, IVA, semáforos. No sabe de dónde vienen los datos.</p></div>
+    <div class="est"><div class="f">db.py + ethos.db</div><h3>La despensa</h3><p>Donde se guarda todo de forma permanente. db.py es el encargado; ethos.db es el estante.</p></div>
+    <div class="est"><div class="f">datos_semilla.json</div><h3>La lista original</h3><p>Los datos del reto. Con ella se llena la despensa la primera vez o al pulsar "Restaurar caso".</p></div>
+  </div>
+
+  <h2 id="glosario" style="margin-top:48px">Glosario mínimo</h2>
+  <div class="glos" id="glos"></div>
+</div></section>
+
+<section class="band" id="carpetas"><div class="wrap">
+  <div class="sec-head">
+    <div><h2>Todas las carpetas y archivos, uno por uno</h2></div>
+    <p class="lede">Incluye lo que no está en git pero sí en tu disco. Las filas con ↗ te llevan a esa pieza en el mapa.</p>
+  </div>
+  <div class="tools">
+    <input type="search" id="buscar" placeholder="Buscar archivo o palabra…" aria-label="Buscar en el árbol">
+    <span class="tag t-git">en git</span><span class="tag t-local">se genera en tu PC</span><span class="tag t-ign">ignorado a propósito</span><span class="tag t-nuevo">aún sin subir</span>
+  </div>
+  <div class="tree" id="arbol"></div>
+</div></section>
+
+<section class="band alt" id="viaje"><div class="wrap">
+  <div class="sec-head">
+    <div><h2>El viaje de un clic: cambiar el diámetro de 4" a 6"</h2></div>
+    <p class="lede">Doce pasos en menos de 100 milisegundos. El combustible pasa de $ 891.000 a $ 1.386.000 y el total de la cotización a $ 26.859.212,80.</p>
+  </div>
+  <div class="ctl"><button class="btn sec" id="prev">← Anterior</button><button class="btn" id="next">Siguiente →</button><span id="cuenta" style="color:var(--mut);font-size:14px"></span></div>
+  <div class="scroll"><div class="track" id="track"></div></div>
+  <div class="pasos" id="pasos"></div>
+</div></section>
+
+<section class="band" id="backend"><div class="wrap">
+  <div class="sec-head">
+    <div><h2>Backend: cuatro archivos, cuatro responsabilidades</h2></div>
+    <p class="lede">Cada capa solo habla con la de al lado. Por eso <code>calculos.py</code> se puede probar sin base de datos y la interfaz nunca tiene "su propia versión" de un número.</p>
+  </div>
+  <div class="capas">
+    <div class="capa"><div class="mono">main.py · la API</div><p style="font-size:14px;margin:6px 0 0">FastAPI. Recibe HTTP, valida y responde JSON.</p><ul>
+      <li><code>get_con()</code> abre una sola conexión a SQLite la primera vez y llama a <code>db.inicializar</code>.</li>
+      <li>Modelos Pydantic (<code>CambioActividad</code>, <code>Ejecucion</code>, <code>NuevoProyecto</code>…) rechazan negativos y % fuera de 0–100 con 422.</li>
+      <li><code>_existe</code>, <code>_nombre_libre</code>, <code>_clave_diametro</code>, <code>_siguiente</code> (COT-003, PRY-003).</li>
+      <li>Convierte <code>NoEncontrado</code> en 404 y <code>ErrorCalculo</code> en 422.</li>
+      <li>Al final sirve <code>frontend/dist</code> y devuelve <code>index.html</code> para cualquier URL que no sea /api.</li></ul></div>
+    <div class="capa"><div class="mono">servicio.py · el puente</div><p style="font-size:14px;margin:6px 0 0">Base de datos ⇄ motor ⇄ JSON.</p><ul>
+      <li><code>calcular()</code> junta líneas + precios vigentes + parámetros + combustible y llama al motor.</li>
+      <li><code>calcular_control()</code> añade gastos reales y el desgaste registrado de la broca.</li>
+      <li><code>serializar_cotizacion / _control</code>: redondea a centavos solo aquí.</li>
+      <li><code>resumen_proyecto()</code> suma todas las cotizaciones de un proyecto.</li></ul></div>
+    <div class="capa"><div class="mono">calculos.py · el motor</div><p style="font-size:14px;margin:6px 0 0">Funciones puras con <code>Decimal</code>.</p><ul>
+      <li><code>cantidad_linea()</code>: aplica una de las 5 reglas.</li>
+      <li><code>calcular_cotizacion()</code>: Nivel 1, CD + A + I + U + IVA.</li>
+      <li><code>calcular_control()</code>: Nivel 2, desviaciones, semáforo, imprevistos → utilidad, rendimiento.</li>
+      <li><code>semaforo()</code>, <code>desviacion_pct()</code>, <code>desgaste_real()</code>.</li></ul></div>
+    <div class="capa"><div class="mono">db.py · la despensa</div><p style="font-size:14px;margin:6px 0 0">SQLite y su ciclo de vida.</p><ul>
+      <li><code>ESQUEMA</code>: las 11 tablas con <code>IF NOT EXISTS</code>.</li>
+      <li><code>transaccion()</code>: todo o nada (commit o rollback).</li>
+      <li><code>cargar_semilla()</code>: vacía y recarga desde el JSON.</li>
+      <li><code>migrar()</code> y <code>migrar_actualizacion()</code>: actualizan bases viejas sin perder datos.</li>
+      <li><code>tocar()</code>: marca la fecha de última edición.</li></ul></div>
+  </div>
+  <h3 style="margin-top:30px">Un mismo número cambia de forma cuatro veces</h3>
+  <div class="formatos">
+    <div><b>En la base</b><code>'2400000'</code><span>Texto, para no perder decimales al guardar.</span></div>
+    <div><b>En el motor</b><code>Decimal('2400000')</code><span>Exacto: 0,1 + 0,2 da 0,3, no 0,30000000000000004.</span></div>
+    <div><b>En el JSON</b><code>2400000.0</code><span>Float redondeado a 2 decimales con ROUND_HALF_UP.</span></div>
+    <div><b>En pantalla</b><code>$ 2.400.000</code><span>formato.ts con Intl en es-CO.</span></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="endpoints"><div class="wrap">
+  <div class="sec-head">
+    <div><h2>Los 38 endpoints y quién los llama</h2></div>
+    <p class="lede">Un endpoint es una dirección del servidor que hace una sola cosa. Todos empiezan por <code>/api</code>. La columna "Función" es el nombre en <code>api.ts</code>. Los que modifican una cotización o el control devuelven el resultado ya recalculado, así la pantalla no tiene que volver a pedirlo. Prueba cualquiera en <code>http://localhost:8000/docs</code>.</p>
+  </div>
+  <div class="tbl scroll"><table class="stack" id="tep"><thead><tr><th>Método</th><th>Ruta</th><th>Qué hace</th><th>Función</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band" id="datos"><div class="wrap">
+  <div class="sec-head">
+    <div><h2>La base de datos: 11 tablas en tres pisos</h2></div>
+    <p class="lede">Arriba los datos maestros de la empresa, en medio la obra, abajo lo que pasó de verdad. La clave del diseño: <strong>una línea de cotización guarda el código del insumo, nunca su precio</strong>. Por eso cambiar un precio en el catálogo recalcula todas las cotizaciones.</p>
+  </div>
+  <div class="fig"><svg id="er" viewBox="0 0 1100 500" role="img" aria-label="Diagrama de las 11 tablas y sus claves foráneas"></svg></div>
+  <div class="hint" style="border:0;padding:10px 4px"><span><b style="color:var(--acc)">PK</b> clave primaria (identifica la fila)</span><span><b style="color:var(--azul)">→</b> clave foránea (apunta a otra tabla)</span><span>Línea punteada: unión por valor, sin clave foránea</span><span>Borrar una cotización borra en cascada sus líneas, ejecución, gastos y desgaste.</span></div>
+  <div class="cols2" style="margin-top:20px">
+    <div class="tbl"><table class="stack"><thead><tr><th>Tabla</th><th>Qué guarda</th></tr></thead><tbody id="ttab"></tbody></table></div>
+    <div>
+      <h3>Cómo arranca la base</h3>
+      <ol class="num">
+        <li>La primera petición llama a <code>get_con()</code>, que abre <code>backend/ethos.db</code> (o la ruta de la variable <code>ETHOS_DB</code>, que usan las pruebas).</li>
+        <li><code>inicializar()</code>: si es una base vieja sin proyectos, la migra; luego crea las tablas que falten y añade <code>actualizada_en</code> si no existe.</li>
+        <li>Si la tabla <code>rubros</code> está vacía, carga <code>datos_semilla.json</code>.</li>
+        <li>"Restaurar caso" (<code>POST /api/restaurar</code>) borra todo en orden hijas → padres y vuelve a cargar la semilla.</li>
+      </ol>
+      <h3 style="margin-top:20px">Lo que trae la semilla</h3>
+      <p>7 rubros, 13 insumos, 5 parámetros (administración 10 %, imprevistos 5 %, IVA 19 %, semáforo 0 % y 10 %), 3 tipos de proyecto (mano de obra 30 %, con materiales 12 %, consultoría 20 %), 3 diámetros (3", 4", 6"), 2 proyectos y 2 cotizaciones: COT-001 (el caso del reto, con gasto real) y COT-002 (ejemplo, sin ejecutar).</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt" id="motor"><div class="wrap">
+  <div class="sec-head">
+    <div><h2>El motor de cálculo, con los números reales de COT-001</h2></div>
+    <p class="lede">120 m de perforación, 4", 6 días, construcción con materiales. Cada línea no guarda una cantidad sino una <strong>regla</strong>; así, al cambiar metros, días o diámetro, todo se recalcula solo.</p>
+  </div>
+  <div class="tbl scroll"><table class="stack"><thead><tr><th>Regla</th><th>Fórmula de la cantidad</th><th>Ítems que la usan</th></tr></thead><tbody>
+    <tr><td data-l="Regla"><code>fija</code></td><td data-l="Fórmula">factor</td><td data-l="Ítems">cemento (60), platinas (20), movilización (2), peajes (4)</td></tr>
+    <tr><td data-l="Regla"><code>por_dia</code></td><td data-l="Fórmula">factor × días</td><td data-l="Ítems">compresor, perforadora, operador, ayudantes (3), residente, alimentación (5)</td></tr>
+    <tr><td data-l="Regla"><code>por_metro</code></td><td data-l="Fórmula">factor × metros</td><td data-l="Ítems">barra de anclaje</td></tr>
+    <tr><td data-l="Regla"><code>desgaste</code></td><td data-l="Fórmula">factor × metros ÷ vida útil</td><td data-l="Ítems">broca (120 ÷ 1.000 = 0,12 brocas)</td></tr>
+    <tr><td data-l="Regla"><code>combustible</code></td><td data-l="Fórmula">factor × metros × galones/m del diámetro</td><td data-l="Ítems">ACPM (120 × 0,45 = 54 galones)</td></tr>
+  </tbody></table></div>
+
+  <h3 style="margin-top:28px">Nivel 1: las 13 líneas de la cotización</h3>
+  <div class="tbl scroll"><table class="stack" id="tlin"><thead><tr><th>Ítem</th><th>Rubro</th><th>Cálculo</th><th class="n">Cantidad</th><th class="n">Precio</th><th class="n">Subtotal</th></tr></thead><tbody></tbody></table></div>
+
+  <div class="cols2" style="margin-top:28px">
+    <div class="panel">
+      <h3>De costos directos a valor total</h3>
+      <p style="font-size:15px;color:var(--mut)">Administración, imprevistos y utilidad son % de los costos directos (CD). El IVA va <strong>solo sobre la utilidad</strong> (régimen AIU colombiano).</p>
+      <div class="big" id="total"></div>
+      <div class="pila" id="pila"></div>
+      <div class="leyenda" id="ley"></div>
+    </div>
+    <div class="panel">
+      <h3>Nivel 2: la regla imprevistos → utilidad</h3>
+      <p style="font-size:15px;color:var(--mut)">El sobrecosto se cubre primero con los imprevistos. Solo lo que los supere sale de la utilidad. Es neto: lo que se ahorró en materiales compensa.</p>
+      <div id="regla"></div>
+    </div>
+  </div>
+
+  <h3 style="margin-top:28px">Nivel 2: presupuesto vs. real por rubro</h3>
+  <p style="font-size:15px;color:var(--mut)">Semáforo: verde si la desviación es ≤ 0 %, amarillo hasta 10 % (incluido), rojo si lo supera. Los límites viven en Parámetros. <span style="color:var(--azul);font-weight:600">■ presupuestado</span> <span style="color:var(--oliva);font-weight:600">■ real</span></p>
+  <div class="panel barras" id="barras"></div>
+  <div class="cols2" style="margin-top:14px">
+    <div class="panel"><h3>Rendimiento</h3><p style="font-size:15px;color:var(--mut);margin:0">120 m en 6 días planeados = <b>20 m/día</b>. Reales: 120 m en 7 días = <b>17,14 m/día</b>, −14,29 %. Aquí el semáforo se invierte: menos metros por día es peor, así que queda <span class="sem s-rojo">rojo</span>.</p></div>
+    <div class="panel"><h3>Desgaste real de la broca (opcional)</h3><p style="font-size:15px;color:var(--mut);margin:0">costo real = precio × máx(factor × metros usados ÷ vida útil, brocas dadas de baja). Si se registra, se suma solo al gasto de Equipos. Una broca dañada se cobra completa: $ 2.400.000.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="frontend"><div class="wrap">
+  <div class="sec-head">
+    <div><h2>Frontend: cajas dentro de cajas</h2></div>
+    <p class="lede">React arma la interfaz como un árbol. Lo de fuera envuelve y presta servicios a lo de dentro: el enrutador decide la página, los "providers" reparten datos compartidos y el Layout pone el marco.</p>
+  </div>
+  <div class="cols2">
+    <div class="arbol">
+      <div class="caja"><b>index.html</b><span>&lt;div id="root"&gt; + cargador animado</span>
+       <div class="caja"><b>main.tsx · StrictMode</b><span>avisos extra en desarrollo</span>
+        <div class="caja"><b>BrowserRouter</b><span>lee la URL</span>
+         <div class="caja"><b>EstadoProvider</b><span>estado.tsx · proyecto, cotización, toasts</span>
+          <div class="caja"><b>Routes → Layout</b><span>el marco de todas las páginas</span>
+           <div class="caja"><b>AlertasProvider</b><span>alertas.tsx</span>
+            <div class="fila">
+              <div class="caja"><b>BarraLateral</b></div>
+              <div class="caja"><b>&lt;Outlet/&gt;</b><span>la página de la URL</span></div>
+              <div class="caja"><b>MenuNavegacion</b><span>Ctrl+K</span></div>
+              <div class="caja"><b>PanelAlertas</b><span>campana</span></div>
+            </div>
+           </div></div></div></div></div></div>
+    </div>
+    <div>
+      <h3>Qué URL muestra qué página</h3>
+      <div class="tbl"><table class="stack" id="trut"><thead><tr><th>URL</th><th>Archivo</th><th>Pide al servidor</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+  <h3 style="margin-top:28px">Componentes: quién usa a quién</h3>
+  <div class="tbl scroll"><table class="stack" id="tcomp"><thead><tr><th>Componente</th><th>Qué es</th><th>Lo usan</th></tr></thead><tbody></tbody></table></div>
+  <h3 style="margin-top:28px">Librerías externas del frontend</h3>
+  <div class="tbl"><table class="stack"><thead><tr><th>Paquete</th><th>Para qué</th></tr></thead><tbody>
+    <tr><td data-l="Paquete"><code>react 19</code> + <code>react-dom</code></td><td data-l="Para qué">Construir la interfaz con componentes y redibujar solo lo que cambia.</td></tr>
+    <tr><td data-l="Paquete"><code>react-router-dom 7</code></td><td data-l="Para qué">Rutas: /cotizacion, /control… sin recargar la página.</td></tr>
+    <tr><td data-l="Paquete"><code>lucide-react</code></td><td data-l="Para qué">Los íconos (calculadora, campana, carpetas).</td></tr>
+    <tr><td data-l="Paquete"><code>@fontsource/inter</code></td><td data-l="Para qué">La tipografía Inter empaquetada, sin depender de Google Fonts.</td></tr>
+    <tr><td data-l="Paquete"><code>vite 8</code>, <code>typescript 7</code>, <code>oxlint</code></td><td data-l="Para qué">Solo en desarrollo: compilar, revisar tipos y revisar errores comunes.</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band alt" id="estado"><div class="wrap">
+  <div class="sec-head">
+    <div><h2>Estado global: un contador que lo refresca todo</h2></div>
+    <p class="lede">No hay Redux ni caché complicada. Hay un número, <code>version</code>, en <code>estado.tsx</code>. Cada vez que guardas algo, la página llama a <code>refrescar()</code>, el número sube y todo lo que depende de él vuelve a pedir sus datos.</p>
+  </div>
+  <div class="cols2">
+    <div class="entorno">
+      <div class="flujo"><div class="b"><b>guardar algo</b>Cotizador, Control, Catálogo…</div><span class="ar">→</span><div class="b"><b>refrescar()</b>version + 1</div></div>
+      <div class="flujo"><span class="ar">↳</span><div class="b"><b>EstadoProvider</b>recarga proyectos y cotizaciones</div></div>
+      <div class="flujo"><span class="ar">↳</span><div class="b"><b>AlertasProvider</b>vuelve a revisar toda la cartera</div></div>
+      <div class="flujo"><span class="ar">↳</span><div class="b"><b>useDatos(…)</b>cada página abierta pide sus datos otra vez</div></div>
+      <p style="font-size:15px;color:var(--mut);margin-top:8px"><b>Proyecto activo</b> no se guarda aparte: se deduce de la cotización activa. Cambiar de proyecto = abrir una de sus cotizaciones (<code>setProyecto</code>).</p>
+    </div>
+    <div>
+      <h3>Lo que el navegador recuerda (localStorage)</h3>
+      <div class="tbl"><table class="stack"><thead><tr><th>Clave</th><th>Guarda</th></tr></thead><tbody>
+        <tr><td data-l="Clave"><code>ethos.cotizacion</code></td><td data-l="Guarda">La cotización con la que trabajabas (por defecto COT-001).</td></tr>
+        <tr><td data-l="Clave"><code>ethos.alertas-leidas</code></td><td data-l="Guarda">Los ids de alertas que ya marcaste como leídas.</td></tr>
+        <tr><td data-l="Clave"><code>ethos.contexto.&lt;título&gt;</code></td><td data-l="Guarda">Si cada tarjeta "Contexto de obra" está plegada o abierta.</td></tr>
+      </tbody></table></div>
+      <p style="font-size:15px;color:var(--mut);margin-top:12px">Atajos de URL: <code>?menu</code> abre el menú, <code>?alertas</code> abre la campana, <code>/?nueva</code> abre el formulario de cotización nueva, <code>#seccion</code> baja hasta esa parte y la resalta.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="alertas"><div class="wrap">
+  <div class="sec-head">
+    <div><h2>Alertas: siete reglas que revisan toda la cartera</h2></div>
+    <p class="lede"><code>alertas.tsx</code> pide proyectos, cotizaciones y el control de cada cotización ejecutada, aplica estas reglas y ordena por gravedad. Si aparece una crítica nueva, lanza un aviso rojo.</p>
+  </div>
+  <div class="tbl scroll"><table class="stack"><thead><tr><th>Regla</th><th>Gravedad</th><th>Te lleva a</th><th>En el caso hoy</th></tr></thead><tbody id="tal"></tbody></table></div>
+</div></section>
+
+<section class="band alt" id="arranque"><div class="wrap">
+  <div class="sec-head">
+    <div><h2>Cómo se enciende: dos modos</h2></div>
+    <p class="lede">En producción todo sale de un solo puerto. En desarrollo corren dos servidores para que los cambios se vean al instante.</p>
+  </div>
+  <div class="cols2">
+    <div class="panel"><h3>Modo normal: <code>./iniciar.ps1</code> → localhost:8000</h3>
+      <ol class="num" style="font-size:15px">
+        <li>Si no existe <code>backend/.venv</code>, lo crea e instala <code>requirements.txt</code>.</li>
+        <li>Si no existe <code>frontend/node_modules</code>, corre <code>npm install</code>.</li>
+        <li>Si no existe <code>frontend/dist</code>, corre <code>npm run build</code> (tsc + vite build).</li>
+        <li>Arranca <code>uvicorn app.main:app --port 8000</code>.</li>
+      </ol>
+      <div class="flujo" style="margin-top:12px"><div class="b"><b>Navegador</b>:8000</div><span class="ar">→</span><div class="b"><b>Uvicorn + main.py</b>/api/… o archivos de dist/</div><span class="ar">→</span><div class="b"><b>ethos.db</b></div></div>
+      <p style="font-size:14px;color:var(--mut);margin-top:10px">Ojo: si cambias código del frontend, borra <code>dist/</code> o corre <code>npm run build</code>; el script solo compila cuando falta.</p>
+    </div>
+    <div class="panel"><h3>Modo desarrollo: dos terminales</h3>
+      <ol class="num" style="font-size:15px">
+        <li><code>uvicorn app.main:app --reload --port 8000</code> en backend/: se reinicia al guardar un .py.</li>
+        <li><code>npm run dev</code> en frontend/: Vite en el 5173, recarga en caliente.</li>
+      </ol>
+      <div class="flujo" style="margin-top:12px"><div class="b"><b>Navegador</b>:5173</div><span class="ar">→</span><div class="b"><b>Vite</b>sirve src/ al vuelo</div><span class="ar">→ /api (proxy) →</span><div class="b"><b>Uvicorn</b>:8000</div></div>
+      <p style="font-size:14px;color:var(--mut);margin-top:10px">Por eso <code>api.ts</code> usa rutas relativas (<code>/api/…</code>): funciona igual en ambos modos. CORS en main.py autoriza el 5173 por si se llama directo.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="pruebas"><div class="wrap">
+  <div class="sec-head">
+    <div><h2>40 pruebas que fijan la clave del caso</h2></div>
+    <p class="lede">Corren con <code>.venv/Scripts/python -m pytest -q</code> desde backend/. Cada prueba crea una base temporal, carga la semilla y llama a la API con <code>TestClient</code>, como si fuera el navegador, reemplazando <code>get_con</code>.</p>
+  </div>
+  <div class="capas">
+    <div class="capa" style="background:var(--azulf)"><div class="mono">test_calculos.py</div><ul><li>Subtotales por rubro, broca por desgaste, AIU, IVA y total exacto.</li><li>Cambiar diámetro (3", 4", 6"), tipo de proyecto, precio en catálogo.</li><li>Diámetro nuevo sin tocar código, parámetros editables.</li><li>Semáforo y sus límites exactos, sobrecosto, utilidad real, rendimiento, restaurar, validaciones.</li></ul></div>
+    <div class="capa" style="background:var(--azulf)"><div class="mono">test_proyectos.py</div><ul><li>La semilla trae 2 proyectos y el consolidado coincide.</li><li>Crear proyecto y actividad, duplicar, editar, borrar.</li><li>Cartera vacía y volver a empezar.</li><li>Migración de una base sin proyectos.</li><li>Fecha de última edición.</li></ul></div>
+    <div class="capa" style="background:var(--azulf)"><div class="mono">test_maestros.py</div><ul><li>Crear, editar, ordenar y borrar rubros, ítems y tipos.</li><li>No se borra un rubro con ítems, un tipo en uso ni un ítem en uso.</li></ul></div>
+    <div class="capa" style="background:var(--azulf)"><div class="mono">test_desgaste.py</div><ul><li>Fórmula de la broca usada o dañada.</li><li>El desgaste se suma al gasto real de su rubro.</li><li>Solo aplica a herramientas con vida útil.</li></ul></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="reglas"><div class="wrap">
+  <div class="sec-head">
+    <div><h2>Protecciones: qué no te deja hacer el servidor</h2></div>
+    <p class="lede">Cada rechazo llega con un mensaje en español en <code>detail</code>; <code>api.ts</code> lo convierte en un aviso rojo.</p>
+  </div>
+  <div class="tbl scroll"><table class="stack"><thead><tr><th>Código</th><th>Significa</th><th>Ejemplos</th></tr></thead><tbody>
+    <tr><td data-l="Código"><b>422</b></td><td data-l="Significa">Datos inválidos o imposibles de calcular</td><td data-l="Ejemplos">Metros negativos; % mayor que 100; diámetro sin consumo de combustible; límite verde mayor que el amarillo; días en 0; orden de rubros incompleto; gasto en un rubro que no existe.</td></tr>
+    <tr><td data-l="Código"><b>404</b></td><td data-l="Significa">No existe</td><td data-l="Ejemplos">Cotización, proyecto, ítem, rubro, tipo o parámetro inexistente; registrar desgaste de algo que no es herramienta.</td></tr>
+    <tr><td data-l="Código"><b>409</b></td><td data-l="Significa">Conflicto: rompería algo</td><td data-l="Ejemplos">Nombre repetido; borrar un rubro con ítems o gasto; borrar el último rubro o tipo; borrar un ítem, tipo o diámetro en uso; borrar la última cotización de un proyecto; código de ítem repetido.</td></tr>
+  </tbody></table></div>
+  <p style="margin-top:14px;font-size:15px;color:var(--mut)">Además, cada escritura va dentro de <code>db.transaccion()</code>: si algo falla a la mitad (por ejemplo, crear un proyecto cuya primera cotización no es válida), no queda nada a medias.</p>
+</div></section>
+
+<section class="band" id="ojo"><div class="wrap">
+  <div class="sec-head">
+    <div><h2>Detalles que vale la pena saber antes de presentar</h2></div>
+    <p class="lede">Encontrados al leer el código tal como está hoy en tu disco, con cambios aún sin confirmar en el backend.</p>
+  </div>
+  <div class="obs">
+    <div class="ob"><h3>El enlace a la documentación está roto</h3><p>El README apunta a <code>documentacion/arquitectura_y_decisiones.md</code>, pero en disco la carpeta ahora se llama <code>doc/</code>. Git ve los archivos viejos como borrados y los nuevos como sin seguimiento.</p></div>
+    <div class="ob"><h3>Las migas desplegables no se usan</h3><p><code>MigaProyecto</code> y <code>MigaCotizacion</code> están en SelectorProyecto.tsx pero ningún archivo las importa. El README describe el selector "Proyecto ▾ › Cotización ▾" como si estuviera visible.</p></div>
+    <div class="ob info"><h3>El color de un proyecto lo decide su etapa</h3><p>La tabla guarda <code>color</code>, pero <code>api.ts</code> lo reemplaza siempre según el estado: lavanda se pinta azul (cotización), amarillo ocre (ejecución), gris verde (terminado).</p></div>
+    <div class="ob info"><h3>Una sola conexión para todos</h3><p>main.py comparte una conexión SQLite entre todas las peticiones. Va bien para un usuario o una demo; con muchos usuarios a la vez habría que abrir una por petición.</p></div>
+    <div class="ob info"><h3>Las alertas hacen una petición por obra ejecutada</h3><p>Con dos cotizaciones no se nota. Con cientos, sería mejor un endpoint que devuelva todas las alertas de una vez.</p></div>
+    <div class="ob info"><h3>Un comentario desactualizado</h3><p>La docstring de <code>semaforo()</code> dice "0 % y 10 %" fijos, pero los límites llegan desde Parámetros y se pueden cambiar.</p></div>
+  </div>
+</div></section>
+
+<footer class="band alt"><div class="wrap">Mapa generado leyendo el código del proyecto el 3 de diciembre de 2026. Las cifras del caso vienen de datos_semilla.json y coinciden con la clave del README.</div></footer>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const fmt = n => '$ ' + Math.round(n).toLocaleString('es-CO');
+const fmt2 = n => '$ ' + n.toLocaleString('es-CO',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num = (n,d=2) => n.toLocaleString('es-CO',{maximumFractionDigits:d});
+
+/* ---------------- MAPA ---------------- */
+const H = 38;
+const N = [
+ // páginas
+ {id:'p_res',f:'ProyectoDetalle.tsx',z:'nav',x:16,y:84,w:168,p:'frontend/src/pages/ProyectoDetalle.tsx',d:'URL "/". La página de inicio: resumen del proyecto activo con su presupuesto consolidado, sus cotizaciones (abrir, duplicar, borrar, crear una nueva), la etapa del proyecto y el gasto real por rubro. También trae AbrirProyecto, que atiende /proyectos/:codigo.',u:['api','estado','formato','ui','ilus','selector','form']},
+ {id:'p_pry',f:'Proyectos.tsx',z:'nav',x:16,y:134,w:168,p:'frontend/src/pages/Proyectos.tsx',d:'URL "/proyectos". La cartera como explorador de carpetas: cada proyecto es una carpeta del color de su etapa, con "editadas recientemente" y buscador. Un clic activa el proyecto y abre su resumen.',u:['api','estado','formato','ui','selector','form','bienv']},
+ {id:'p_cot',f:'Cotizador.tsx',z:'nav',x:16,y:184,w:168,p:'frontend/src/pages/Cotizador.tsx',d:'URL "/cotizacion". Nivel 1. Cambias metros, días, diámetro, tipo de proyecto, factores de cada línea o precios; cada cambio se envía al servidor y vuelve la cotización recalculada con líneas, rubros, AIU, IVA y total.',u:['api','estado','formato','ui','cabeza','ilus']},
+ {id:'p_ctl',f:'Control.tsx',z:'nav',x:16,y:234,w:168,p:'frontend/src/pages/Control.tsx',d:'URL "/control". Nivel 2. El residente registra metros y días reales, el gasto por rubro y el uso de la broca; la página muestra semáforos, sobrecosto, imprevistos consumidos, utilidad real y rendimiento que calcula el servidor.',u:['api','estado','formato','ui','cabeza','ilus']},
+ {id:'p_cat',f:'Catalogo.tsx',z:'nav',x:16,y:284,w:168,p:'frontend/src/pages/Catalogo.tsx',d:'URL "/catalogo". La fuente única de precios: filtrar por rubro, buscar, editar precio y vida útil en la misma fila y crear insumos nuevos.',u:['api','estado','formato','ui','ilus']},
+ {id:'p_mae',f:'Maestros.tsx',z:'nav',x:16,y:334,w:168,p:'frontend/src/pages/Maestros.tsx',d:'URL "/rubros". Las dos listas maestras: rubros (crear, renombrar, reordenar, borrar, mover ítems entre ellos) y tipos de proyecto con su % de utilidad.',u:['api','estado','formato','ui']},
+ {id:'p_par',f:'Parametros.tsx',z:'nav',x:16,y:384,w:168,p:'frontend/src/pages/Parametros.tsx',d:'URL "/parametros". % de administración, imprevistos e IVA; utilidad por tipo; límites del semáforo; galones por metro según el diámetro. Cada campo guarda al salir de él.',u:['api','estado','formato','ui','ilus']},
+ {id:'p_gui',f:'Guia.tsx',z:'nav',x:16,y:434,w:168,p:'frontend/src/pages/Guia.tsx',d:'URL "/guia". Explicación ilustrada en 11 pasos de lo que hace cada ingeniero en una obra de anclajes y dónde aparece en el sistema. Los dibujos usan los datos de la cotización activa.',u:['api','estado','ui','ilus','rutas']},
+ // componentes
+ {id:'layout',f:'Layout.tsx',z:'nav',x:200,y:84,w:170,p:'frontend/src/components/Layout.tsx',d:'El marco de todas las páginas: barra lateral, zona principal donde React Router pinta la página de la URL (<Outlet/>), menú Ctrl+K y panel de alertas. Además maneja "Restaurar caso", el atajo de teclado y el desplazamiento a #anclas. Si no hay proyectos, redirige a /proyectos.',u:['api','estado','alertas','barra','menu','panel']},
+ {id:'barra',f:'BarraLateral.tsx',z:'nav',x:200,y:134,w:170,p:'frontend/src/components/BarraLateral.tsx',d:'La barra fija de la izquierda: logo, acceso a proyectos, secciones agrupadas en "Proyecto activo" y "Empresa", campana con contador de alertas sin leer y botón de restaurar.',u:['estado','alertas','rutas','logo']},
+ {id:'menu',f:'MenuNavegacion.tsx',z:'nav',x:200,y:184,w:170,p:'frontend/src/components/MenuNavegacion.tsx',d:'El menú grande de vidrio esmerilado (Ctrl+K): buscador de secciones y precios, lista de proyectos para cambiar de obra y tarjetas con datos vivos del control de la cotización activa.',u:['api','estado','alertas','rutas','formato','selector','logo']},
+ {id:'panel',f:'PanelAlertas.tsx',z:'nav',x:200,y:234,w:170,p:'frontend/src/components/PanelAlertas.tsx',d:'El panel que abre la campana. Agrupa las alertas por gravedad; al hacer clic en una, activa su proyecto y cotización, te lleva a la página donde se resuelve y la marca como leída.',u:['alertas','estado','ui','selector']},
+ {id:'selector',f:'SelectorProyecto.tsx',z:'nav',x:200,y:284,w:170,p:'frontend/src/components/SelectorProyecto.tsx',d:'Utilidades de proyecto que usan muchas piezas: PuntoProyecto (el punto de color), ESTADOS (nombres de cada etapa) y plural(). También define MigaProyecto y MigaCotizacion, que hoy no se usan en ningún lado.',u:['api','estado','formato','ui']},
+ {id:'cabeza',f:'CabezaCotizacion.tsx',z:'nav',x:200,y:334,w:170,p:'frontend/src/components/CabezaCotizacion.tsx',d:'El encabezado tipo documento del Cotizador y de Control: ruta Proyectos › proyecto › COT-xxx y pestañas para saltar entre las dos vistas.',u:['estado','selector']},
+ {id:'form',f:'FormProyecto.tsx',z:'nav',x:200,y:384,w:170,p:'frontend/src/components/FormProyecto.tsx',d:'Formularios de alta: un proyecto nuevo (que siempre nace con su primera cotización) y los campos de una actividad: metros, diámetro, días, tipo y de qué cotización copiar las líneas.',u:['api','ui','selector']},
+ {id:'bienv',f:'BienvenidaVacia.tsx',z:'nav',x:200,y:434,w:170,p:'frontend/src/components/BienvenidaVacia.tsx',d:'Modal que solo aparece si la cartera está vacía: explica el flujo en cuatro pasos y ofrece crear la primera carpeta.',u:['ui','logo']},
+ {id:'ui',f:'ui.tsx',z:'nav',x:200,y:484,w:170,p:'frontend/src/components/ui.tsx',d:'Las piezas de Lego de la interfaz: Card, PageHead, Kpi, SemaforoBadge (color + ícono + texto), Pills, CampoNumero (guarda con Enter o al salir, Esc revierte), Contexto, Cargando y animaciones de entrada y salida.',u:['formato','api']},
+ {id:'ilus',f:'ilustraciones.tsx',z:'nav',x:200,y:534,w:170,p:'frontend/src/components/ilustraciones.tsx',d:'11 dibujos SVG propios: talud, visita, perforación, broca, combustible, anclaje, cuadrilla, catálogo, AIU, control y rendimiento. Algunos reaccionan a los datos: la broca se "gasta" según los metros.',u:[]},
+ {id:'logo',f:'Logo.tsx',z:'nav',x:200,y:584,w:170,p:'frontend/src/components/Logo.tsx',d:'El logo de la empresa redibujado en vector, a color o en un solo tono.',u:[]},
+ // lib y arranque
+ {id:'index',f:'index.html',z:'nav',x:386,y:84,w:150,p:'frontend/index.html',d:'La única página HTML. Es lo primero que descarga el navegador: trae el cargador animado del logo (5 segundos) y un <div id="root"> vacío donde React dibuja toda la aplicación.',u:['maintsx']},
+ {id:'maintsx',f:'main.tsx',z:'nav',x:386,y:134,w:150,p:'frontend/src/main.tsx',d:'El punto de arranque de React. Carga la fuente Inter y las hojas de estilo, y arma el árbol StrictMode → BrowserRouter → EstadoProvider → Routes → Layout. Aquí se decide qué URL muestra qué página.',u:['estado','layout','styles','p_res','p_pry','p_cot','p_ctl','p_cat','p_mae','p_par','p_gui']},
+ {id:'estado',f:'estado.tsx',z:'nav',x:386,y:214,w:150,p:'frontend/src/lib/estado.tsx',d:'La memoria compartida de la interfaz (React Context). Sabe qué cotización y proyecto están activos, guarda las listas de proyectos y cotizaciones, lleva el contador "version" que obliga a recargar y muestra los avisos (toasts). Exporta useDatos(), el gancho con el que cada página pide sus datos.',u:['api']},
+ {id:'alertas',f:'alertas.tsx',z:'nav',x:386,y:264,w:150,p:'frontend/src/lib/alertas.tsx',d:'El centro de alertas. Revisa toda la cartera: pide proyectos, cotizaciones y el control de cada cotización ejecutada, aplica siete reglas y ordena por gravedad. Recuerda en localStorage cuáles leíste.',u:['api','estado','formato']},
+ {id:'rutas',f:'rutas.ts',z:'nav',x:386,y:314,w:150,p:'frontend/src/lib/rutas.ts',d:'El índice de secciones para la barra y el menú: texto, ícono, grupo (proyecto activo o empresa) y anclas internas. Las rutas reales de React Router están en main.tsx; esto solo dice cómo se muestran.',u:[]},
+ {id:'formato',f:'formato.ts',z:'nav',x:386,y:364,w:150,p:'frontend/src/lib/formato.ts',d:'Todo el formato colombiano: $ 26.219.277, $ 26,2 M, 8,10 %, 4", "hace 3 h". También pone los puntos de miles mientras escribes un monto sin mover el cursor.',u:[]},
+ {id:'styles',f:'styles/*.css',z:'nav',x:386,y:444,w:150,p:'frontend/src/styles/',d:'Cinco hojas CSS: global.css (el design system: colores, tipografía, tarjetas, botones, semáforo), menu.css (menú de vidrio), sidebar.css (barra lateral), proyectos.css (selector y detalle de proyecto) y cartera.css (explorador de carpetas).',u:[]},
+ {id:'api',f:'api.ts',z:'nav',x:552,y:284,w:128,p:'frontend/src/lib/api.ts',d:'El mensajero. Define en TypeScript la forma exacta del JSON que devuelve el servidor y tiene una función por endpoint (api.cotizacion, api.guardarEjecucion…). Todas pasan por pedir(), que hace el fetch a /api y convierte los errores en mensajes en español.',u:[['mainpy','HTTP /api']]},
+ {id:'vite',f:'vite.config.ts',z:'nav',x:552,y:414,w:128,p:'frontend/vite.config.ts',d:'Configuración de Vite, la herramienta que compila el frontend. En desarrollo sirve la app en el puerto 5173 y reenvía todo lo que empiece por /api al backend en el 8000 (proxy).',u:[['mainpy','proxy']]},
+ // servidor
+ {id:'uvicorn',f:'Uvicorn :8000',z:'srv',x:722,y:184,w:266,p:'backend/.venv (librería)',d:'El servidor web que escucha el puerto 8000 y le pasa cada petición a la aplicación FastAPI de main.py. Se arranca con "python -m uvicorn app.main:app".',u:['mainpy']},
+ {id:'mainpy',f:'main.py',z:'srv',x:722,y:284,w:266,p:'backend/app/main.py',d:'La puerta del servidor (FastAPI): 38 endpoints /api/…. Cada uno valida la entrada con Pydantic, comprueba que existan las filas, escribe dentro de una transacción y responde JSON. Además entrega la interfaz compilada de dist/.',u:['servicio','db','calculos','dist']},
+ {id:'servicio',f:'servicio.py',z:'srv',x:722,y:384,w:128,p:'backend/app/servicio.py',d:'El intermediario. Lee filas de SQLite (números guardados como texto), las convierte en objetos Decimal del motor, pide el cálculo y convierte el resultado en JSON redondeado. También consolida los proyectos.',u:['calculos',['ethosdb','SQL']]},
+ {id:'db',f:'db.py',z:'srv',x:860,y:384,w:128,p:'backend/app/db.py',d:'El encargado de la base: define las 11 tablas, abre la conexión, ofrece transaccion() (todo o nada), migra bases viejas sin perder datos y carga la semilla.',u:[['ethosdb','SQL'],'semilla']},
+ {id:'calculos',f:'calculos.py',z:'srv',x:722,y:484,w:128,p:'backend/app/calculos.py',d:'El cerebro matemático, 100 % puro: no toca la base ni conoce ningún precio. Recibe datos y devuelve resultados: calcular_cotizacion (Nivel 1) y calcular_control (Nivel 2), todo con Decimal para no perder centavos.',u:[]},
+ {id:'tests',f:'tests/',z:'srv',x:860,y:484,w:128,p:'backend/tests/',d:'40 pruebas con pytest. Cada una crea una base temporal, la llena con la semilla y llama a la API como si fuera el navegador (TestClient).',u:['mainpy','db','calculos']},
+ // disco
+ {id:'iniciar',f:'iniciar.ps1',z:'dsk',x:1030,y:84,w:155,p:'iniciar.ps1',d:'Script de Windows para arrancar todo con un comando: crea .venv e instala Python, instala node_modules, compila dist/ si falta y arranca Uvicorn en el 8000.',u:['uvicorn','dist']},
+ {id:'dist',f:'frontend/dist/',z:'dsk',x:1030,y:184,w:155,p:'frontend/dist/',d:'La interfaz ya compilada: HTML, JavaScript y CSS minificados. La crea "npm run build" a partir de src/ y main.py la entrega en http://localhost:8000. No va a git.',u:[]},
+ {id:'ethosdb',f:'ethos.db',z:'dsk',x:1030,y:384,w:155,p:'backend/ethos.db',d:'El archivo de base de datos SQLite. Aquí queda todo lo que guardas. No va a git; si lo borras, se vuelve a crear con la semilla al arrancar.',u:[]},
+ {id:'semilla',f:'datos_semilla.json',z:'dsk',x:1030,y:484,w:155,p:'backend/app/datos_semilla.json',d:'Los datos originales del reto y la única fuente de esos valores: 7 rubros, 13 insumos, 5 parámetros, 3 tipos, 3 diámetros, 2 proyectos y 2 cotizaciones (COT-001 con gasto real).',u:[]},
+];
+const B = {}; N.forEach(n => { n.u = n.u.map(x => Array.isArray(x) ? {t:x[0],l:x[1]} : {t:x,l:''}); B[n.id] = n; n.in = []; });
+N.forEach(n => n.u.forEach(e => B[e.t].in.push(n.id)));
+const ZC = {nav:'var(--azul)',srv:'var(--oliva)',dsk:'var(--cafe)'};
+const ZN = {nav:'Navegador · frontend',srv:'Servidor · backend',dsk:'Disco y arranque'};
+const espina = [['index','maintsx'],['maintsx','layout'],['maintsx','estado'],['estado','api'],['api','mainpy','/api'],['vite','mainpy','proxy'],['uvicorn','mainpy'],['mainpy','servicio'],['mainpy','db'],['servicio','calculos'],['db','ethosdb','SQL'],['db','semilla'],['mainpy','dist'],['iniciar','uvicorn']];
+function curva(a,b){
+  const ax=a.x+a.w/2, ay=a.y+H/2, bx=b.x+b.w/2, by=b.y+H/2, dx=bx-ax, dy=by-ay;
+  if (Math.abs(dx) < 10) { const x1=a.x+a.w, x2=b.x+b.w, k=30+Math.abs(dy)*.12; return {d:`M${x1} ${ay} C${x1+k} ${ay} ${x2+k} ${by} ${x2+4} ${by}`,mx:x1+k*.75,my:(ay+by)/2}; }
+  if (Math.abs(dy) > Math.abs(dx)*.9) { const y1=dy>0?a.y+H:a.y, y2=dy>0?b.y-4:b.y+H+4, m=(y1+y2)/2; return {d:`M${ax} ${y1} C${ax} ${m} ${bx} ${m} ${bx} ${y2}`,mx:(ax+bx)/2,my:m}; }
+  const x1=dx>0?a.x+a.w:a.x, x2=dx>0?b.x-4:b.x+b.w+4, m=(x1+x2)/2; return {d:`M${x1} ${ay} C${m} ${ay} ${m} ${by} ${x2} ${by}`,mx:m,my:(ay+by)/2};
+}
+const svg = $('#mapa');
+let sel = 'api';
+function dibujar(){
+  const rel = new Set([...B[sel].u.map(e=>e.t), ...B[sel].in]);
+  let s = `<defs><marker id="fa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mut)"/></marker><marker id="fb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--acc)"/></marker></defs>`;
+  s += `<rect x="4" y="4" width="692" height="642" rx="18" fill="var(--azulf)"/><rect x="706" y="4" width="298" height="642" rx="18" fill="var(--olivaf)"/><rect x="1014" y="4" width="182" height="642" rx="18" fill="var(--cafef)"/>`;
+  s += `<text class="zt" x="20" y="34" fill="var(--azul)">Navegador · frontend/src (React + TypeScript)</text><text class="zt" x="722" y="34" fill="var(--oliva)">Servidor · backend (Python)</text><text class="zt" x="1030" y="34" fill="var(--cafe)">Disco y arranque</text>`;
+  s += `<text class="st" x="16" y="70">Páginas</text><text class="st" x="200" y="70">Componentes</text><text class="st" x="386" y="70">Arranque y lib/</text><text class="st" x="552" y="270">Puente</text><text class="st" x="722" y="170">backend/app</text>`;
+  espina.forEach(([a,b,l]) => { const c = curva(B[a],B[b]); s += `<path d="${c.d}" fill="none" stroke="var(--mut)" stroke-opacity=".45" stroke-width="1.5" marker-end="url(#fa)"/>`; if (l) s += `<text class="el" x="${c.mx}" y="${c.my-8}" text-anchor="middle">${l}</text>`; });
+  const n = B[sel];
+  n.u.forEach(e => { s += `<path d="${curva(n,B[e.t]).d}" fill="none" stroke="var(--acc)" stroke-width="2.4" marker-end="url(#fb)"/>`; });
+  n.in.forEach(i => { s += `<path d="${curva(B[i],n).d}" fill="none" stroke="var(--acc)" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#fb)"/>`; });
+  N.forEach(m => {
+    const cl = m.id===sel ? 'sel' : rel.has(m.id) ? 'rel' : 'dim';
+    s += `<g class="n ${cl}" data-id="${m.id}" tabindex="0" role="button" aria-label="${m.f}"><rect x="${m.x}" y="${m.y}" width="${m.w}" height="${H}" rx="10" stroke="${ZC[m.z]}"/><text x="${m.x+12}" y="${m.y+24}">${m.f}</text></g>`;
+  });
+  svg.innerHTML = s;
+  const esc = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const chips = (ids, vacio) => ids.length ? ids.map(i => `<button class="chip" data-go="${i.t||i}">${B[i.t||i].f}${i.l?` <small>${i.l}</small>`:''}</button>`).join('') : `<span style="color:var(--mut);font-size:14px">${vacio}</span>`;
+  $('#ficha').innerHTML = `<div><span class="zona z-${n.z}">${ZN[n.z]}</span><h3 class="mono" style="font-size:20px">${n.f}</h3><div class="ruta">${n.p}</div><p style="margin-top:10px">${esc(n.d)}</p></div>
+   <div><p class="lbl">Usa a (flecha sólida)</p><div class="chips">${chips(n.u,'No depende de ningún otro archivo del proyecto: es una hoja del árbol.')}</div></div>
+   <div><p class="lbl">Lo usan (flecha punteada)</p><div class="chips">${chips(n.in,'Nadie lo importa directamente: es un punto de entrada.')}</div></div>`;
+}
+function elegir(id, bajar){ if (!B[id]) return; sel = id; dibujar(); if (bajar) $('#mapa-sec').scrollIntoView({block:'start'}); }
+svg.addEventListener('click', e => { const g = e.target.closest('[data-id]'); if (g) elegir(g.dataset.id); });
+svg.addEventListener('keydown', e => { const g = e.target.closest('[data-id]'); if (g && (e.key==='Enter'||e.key===' ')) { e.preventDefault(); elegir(g.dataset.id); requestAnimationFrame(()=>svg.querySelector(`[data-id="${g.dataset.id}"]`)?.focus()); } });
+$('#ficha').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) elegir(b.dataset.go); });
+dibujar();
+
+/* ---------------- GLOSARIO ---------------- */
+const G = [
+ ['Frontend','La parte que corre en tu navegador: lo que ves. Aquí, la carpeta frontend/.'],
+ ['Backend','La parte que corre en el servidor: calcula y guarda. Aquí, backend/.'],
+ ['API','El conjunto de "ventanillas" que el backend ofrece al frontend.'],
+ ['Endpoint','Una ventanilla concreta: método + dirección, como GET /api/catalogo.'],
+ ['GET · POST · PUT · PATCH · DELETE','Leer · crear · reemplazar · cambiar una parte · borrar.'],
+ ['HTTP y JSON','HTTP es el idioma de la web; JSON es el formato de texto en que viajan los datos.'],
+ ['React','Librería para construir interfaces con componentes que se redibujan solos al cambiar sus datos.'],
+ ['Componente','Una pieza de interfaz reutilizable, escrita como función (Card, Kpi, BarraLateral).'],
+ ['Hook','Función de React que empieza por "use": useState guarda un valor, useEffect hace algo al cambiar otro.'],
+ ['Context / Provider','Una forma de compartir datos con todos los componentes de dentro sin pasarlos a mano.'],
+ ['TypeScript','JavaScript con tipos: avisa antes de ejecutar si mandas un texto donde va un número.'],
+ ['Vite','Herramienta que sirve el frontend en desarrollo y lo compila a dist/ para producción.'],
+ ['FastAPI','Librería de Python para crear la API; genera la documentación en /docs sola.'],
+ ['Pydantic','Valida que lo que llega a la API tenga la forma y los rangos correctos.'],
+ ['Uvicorn','El programa que escucha el puerto 8000 y ejecuta la app de FastAPI.'],
+ ['SQLite','Una base de datos completa dentro de un solo archivo: ethos.db.'],
+ ['Transacción','Un grupo de cambios que se guarda entero o no se guarda nada.'],
+ ['Decimal','Número exacto de Python. Evita los errores de centavos de los números normales.'],
+ ['Semilla','Los datos iniciales con los que se llena la base vacía.'],
+ ['AIU','Administración + Imprevistos + Utilidad: lo que se suma a los costos directos en obra.'],
+];
+$('#glos').innerHTML = G.map(([a,b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('');
+
+/* ---------------- ÁRBOL ---------------- */
+const T = [
+ [0,'ETHOS IA/','git','La raíz del proyecto.'],
+ [1,'.git/','local','La memoria de Git: el historial de cambios (hoy, 1 commit). Nunca se toca a mano.'],
+ [1,'.gitignore','git','Lo que Git debe ignorar: .venv, node_modules, dist, ethos.db, notas personales, ref/ y el .docx del reto.'],
+ [1,'README.md','git','La portada: qué hace, cómo ejecutarlo, resultados del caso, pantallas y arquitectura.'],
+ [1,'iniciar.ps1','git','Arranque en un comando para Windows.','iniciar'],
+ [1,'Reto_tecnico_Ethos_IA_Cotizador.docx','ign','El enunciado original del reto técnico.'],
+ [1,'GUIA_ESTUDIO_CODIGO.md','nuevo','Tu guía de estudio archivo por archivo (83 KB).'],
+ [1,'PREGUNTAS_ENTREVISTA.html','nuevo','Banco de preguntas para preparar la entrevista.'],
+ [1,'PREPARACION_PRESENTACION.md','ign','Notas personales para la presentación, con cifras calculadas por el sistema.'],
+ [1,'ref/','ign','Capturas e imágenes de referencia de diseño.'],
+ [1,'doc/','nuevo','Documentación técnica. En git todavía se llama documentacion/: se renombró en disco y falta confirmarlo.'],
+ [2,'analisis_reto_tecnico_cotizador.md','nuevo','Análisis del enunciado: dolores del cliente, fórmulas y la clave del caso.'],
+ [2,'arquitectura_y_decisiones.md','nuevo','Principios, capas, modelo de datos, decisiones ante ambigüedades y guion para el cambio en vivo.'],
+ [1,'backend/','git','Todo lo que corre en el servidor, en Python.'],
+ [2,'.venv/','local','Un Python aislado solo para este proyecto, con FastAPI, Uvicorn y pytest. Lo crea iniciar.ps1.','uvicorn'],
+ [2,'ethos.db','local','La base de datos con todo lo que guardas.','ethosdb'],
+ [2,'requirements.txt','git','Las librerías de Python: fastapi, uvicorn, pytest y httpx (este último lo necesita TestClient).'],
+ [2,'pytest.ini','git','Le dice a pytest que las pruebas están en tests/ y que importe desde backend/.'],
+ [2,'app/','git','El código del servidor.'],
+ [3,'__init__.py','git','Archivo vacío que convierte app/ en un paquete de Python, para poder escribir "from . import db".'],
+ [3,'main.py','git','La API y el servidor de la interfaz compilada.','mainpy'],
+ [3,'servicio.py','git','Puente entre la base, el motor y el JSON.','servicio'],
+ [3,'calculos.py','git','El motor de cálculo puro.','calculos'],
+ [3,'db.py','git','Esquema, conexión, transacciones, migraciones y semilla.','db'],
+ [3,'datos_semilla.json','git','Los datos originales del caso.','semilla'],
+ [2,'tests/','git','Las 40 pruebas automáticas.','tests'],
+ [3,'test_calculos.py','git','La clave del caso: subtotales, AIU, IVA, total, diámetros, tipos, semáforo, utilidad real, rendimiento.'],
+ [3,'test_proyectos.py','git','Consolidado, crear, duplicar, editar, borrar, cartera vacía y migración.'],
+ [3,'test_maestros.py','git','Rubros, ítems y tipos; lo que está en uso no se borra.'],
+ [3,'test_desgaste.py','git','La fórmula de la broca y su suma al gasto real.'],
+ [1,'frontend/','git','Todo lo que corre en el navegador.'],
+ [2,'node_modules/','local','Las librerías de JavaScript que descarga npm install. Pesa mucho y no va a git.'],
+ [2,'dist/','local','La interfaz compilada.','dist'],
+ [2,'public/favicon.svg','git','El ícono de la pestaña. Todo lo de public/ se copia tal cual a dist/.'],
+ [2,'index.html','git','La página HTML de entrada.','index'],
+ [2,'package.json','git','Nombre, comandos (dev, build, lint, preview) y librerías del frontend.'],
+ [2,'vite.config.ts','git','Vite y el proxy de desarrollo.','vite'],
+ [2,'tsconfig.json · tsconfig.app.json · tsconfig.node.json','git','Reglas de TypeScript: "app" para src/, "node" para los archivos de configuración.'],
+ [2,'.oxlintrc.json','git','Reglas del revisor oxlint, por ejemplo las reglas de uso de hooks.'],
+ [2,'.gitignore','git','Ignora node_modules y dist dentro de frontend.'],
+ [2,'src/','git','El código fuente de la interfaz.'],
+ [3,'main.tsx','git','Arranque de React y tabla de rutas.','maintsx'],
+ [3,'lib/','git','Lógica compartida: no dibuja pantallas.'],
+ [4,'api.ts','git','Tipos del JSON y una función por endpoint.','api'],
+ [4,'estado.tsx','git','Contexto global, version, toasts y useDatos().','estado'],
+ [4,'alertas.tsx','git','Las siete reglas de alertas.','alertas'],
+ [4,'rutas.ts','git','Secciones de la barra y del menú.','rutas'],
+ [4,'formato.ts','git','Pesos, porcentajes y fechas en formato colombiano.','formato'],
+ [3,'components/','git','Piezas reutilizables de interfaz.'],
+ [4,'Layout.tsx','git','El marco de todas las páginas.','layout'],
+ [4,'BarraLateral.tsx','git','La barra fija de la izquierda.','barra'],
+ [4,'MenuNavegacion.tsx','git','El menú Ctrl+K.','menu'],
+ [4,'PanelAlertas.tsx','git','El panel de la campana.','panel'],
+ [4,'SelectorProyecto.tsx','git','Punto de color, etapas y migas.','selector'],
+ [4,'CabezaCotizacion.tsx','git','Encabezado del Cotizador y Control.','cabeza'],
+ [4,'FormProyecto.tsx','git','Formularios de proyecto y actividad.','form'],
+ [4,'BienvenidaVacia.tsx','git','Modal de cartera vacía.','bienv'],
+ [4,'ui.tsx','git','Tarjetas, KPIs, semáforo, campos numéricos.','ui'],
+ [4,'ilustraciones.tsx','git','Los 11 dibujos SVG.','ilus'],
+ [4,'Logo.tsx','git','El logo en vector.','logo'],
+ [3,'pages/','git','Una pantalla por archivo, una por URL.'],
+ [4,'ProyectoDetalle.tsx','git','Resumen del proyecto ( / ).','p_res'],
+ [4,'Proyectos.tsx','git','Cartera de obras ( /proyectos ).','p_pry'],
+ [4,'Cotizador.tsx','git','Nivel 1 ( /cotizacion ).','p_cot'],
+ [4,'Control.tsx','git','Nivel 2 ( /control ).','p_ctl'],
+ [4,'Catalogo.tsx','git','Precios ( /catalogo ).','p_cat'],
+ [4,'Maestros.tsx','git','Rubros y tipos ( /rubros ).','p_mae'],
+ [4,'Parametros.tsx','git','Parámetros ( /parametros ).','p_par'],
+ [4,'Guia.tsx','git','Guía de obra ( /guia ).','p_gui'],
+ [3,'styles/','git','Las cinco hojas de estilo.','styles'],
+ [4,'global.css','git','Design system: tokens de color, tipografía, tarjetas, botones, tablas, semáforo.'],
+ [4,'menu.css','git','Menú de vidrio esmerilado.'],
+ [4,'sidebar.css','git','Barra lateral, con las mismas medidas que el menú.'],
+ [4,'proyectos.css','git','Selector, tarjetas y detalle de proyecto.'],
+ [4,'cartera.css','git','Explorador de carpetas de la cartera.'],
+];
+const TAGS = {git:'en git',local:'en tu PC',ign:'ignorado',nuevo:'sin subir'};
+function arbol(q){
+  q = (q||'').toLowerCase();
+  const filas = T.filter(r => !q || (r[1]+' '+r[3]).toLowerCase().includes(q));
+  $('#arbol').innerHTML = filas.length ? filas.map(([d,nm,tg,ds,id]) => `<div class="tr${id?' link':''}"${id?` data-go="${id}" tabindex="0" role="button"`:''}><div class="nm${nm.endsWith('/')?' dir':''}" style="padding-left:${q?0:d*18}px">${nm}</div><span class="tag t-${tg}">${TAGS[tg]}</span><div class="ds">${ds}</div></div>`).join('') : '<div class="tr"><div class="ds">Nada coincide con esa búsqueda.</div></div>';
+}
+arbol();
+$('#buscar').addEventListener('input', e => arbol(e.target.value));
+$('#arbol').addEventListener('click', e => { const r = e.target.closest('[data-go]'); if (r) elegir(r.dataset.go, true); });
+$('#arbol').addEventListener('keydown', e => { const r = e.target.closest('[data-go]'); if (r && e.key==='Enter') elegir(r.dataset.go, true); });
+
+/* ---------------- VIAJE ---------------- */
+const L = ['Tú','Cotizador.tsx','api.ts','La red','main.py','db.py','servicio.py','calculos.py','estado.tsx'];
+const P = [
+ [0,'Eliges 6" en el Cotizador','Tocas el selector de diámetro (un componente Pills de ui.tsx).','<Pills opciones={[3,4,6]} onChange={…}/>'],
+ [1,'La página prepara el cambio','cambiarActividad() envuelve la llamada en guardar(), que luego pintará el resultado y avisará.',"api.actualizarCotizacion('COT-001',\n  { diametro_pulg: 6 })"],
+ [2,'El mensajero envía la petición','pedir() hace un fetch con el método PATCH y el cuerpo en JSON.',"PATCH /api/cotizaciones/COT-001\n{\"diametro_pulg\": 6}"],
+ [3,'La petición viaja','En desarrollo, Vite (5173) la reenvía al 8000. En producción ya está en el mismo servidor.','localhost:5173/api/…  →  127.0.0.1:8000'],
+ [4,'FastAPI la recibe y Pydantic valida','Busca la función actualizar_cotizacion. CambioActividad exige diametro_pulg > 0; si no, 422.','diametro_pulg: Positivo | None'],
+ [4,'Comprueba que el diámetro exista','_clave_diametro busca 6 en la tabla de combustible. Si no está: 422 "Ese diámetro no tiene consumo…".',"clave = _clave_diametro(con, 6)  # '6'"],
+ [5,'Guarda dentro de una transacción','UPDATE de la cotización y tocar() marca la fecha. Si algo falla, rollback.',"with db.transaccion(con):\n  UPDATE cotizaciones SET diametro_pulg='6'"],
+ [6,'Reúne los ingredientes','calcular() lee la cotización, sus 13 líneas unidas al catálogo (precios vigentes), parámetros y combustible; todo pasa de texto a Decimal.','lineas(con,"COT-001")  # 13 líneas'],
+ [7,'El motor calcula','cantidad_linea aplica la regla combustible con 0,70 gal/m; suma rubros, AIU e IVA.','ACPM = 120 × 0,70 = 84 gal × 16.500\n     = 1.386.000\ntotal = 26.859.212,80'],
+ [6,'Emplata el resultado','serializar_cotizacion redondea a centavos y arma el diccionario que FastAPI convierte en JSON.','"total": 26859212.8'],
+ [1,'La página se repinta','guardar() recibe el JSON, setDatos() redibuja tablas y KPI y avisar() muestra el toast verde.','setDatos(nueva); avisar(msg)'],
+ [8,'Todo lo demás se pone al día','refrescar() sube version: se recargan listas, la campana revisa alertas y cualquier vista abierta vuelve a pedir datos.','setVersion(v => v + 1)'],
+];
+let paso = 0;
+$('#track').innerHTML = L.map((l,i) => `<div class="lane" data-l="${i}">${l}</div>`).join('');
+const escH = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+$('#pasos').innerHTML = P.map(([l,t,d,c],i) => `<button class="paso" data-p="${i}"><span class="num">${i+1}</span><span><span class="mono" style="color:var(--mut);font-size:12px">${L[l]}</span><h3>${t}</h3><p>${d}</p><pre>${escH(c)}</pre></span></button>`).join('');
+function ver(i){
+  paso = Math.max(0, Math.min(P.length-1, i));
+  const hechos = new Set(P.slice(0,paso).map(p=>p[0]));
+  document.querySelectorAll('.lane').forEach(el => { const k=+el.dataset.l; el.classList.toggle('on', k===P[paso][0]); el.classList.toggle('hecho', hechos.has(k)); });
+  document.querySelectorAll('.paso').forEach(el => el.classList.toggle('on', +el.dataset.p===paso));
+  $('#cuenta').textContent = `Paso ${paso+1} de ${P.length}`;
+}
+$('#prev').addEventListener('click', () => ver(paso-1));
+$('#next').addEventListener('click', () => ver(paso+1));
+$('#pasos').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) ver(+b.dataset.p); });
+document.addEventListener('keydown', e => { const r = $('#viaje').getBoundingClientRect(); if (r.top < innerHeight*.5 && r.bottom > innerHeight*.3 && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { if (e.key==='ArrowRight') ver(paso+1); if (e.key==='ArrowLeft') ver(paso-1); } });
+ver(0);
+
+/* ---------------- ENDPOINTS ---------------- */
+const E = [
+ ['Rubros'],
+ ['GET','/api/rubros','Lista rubros en orden y cuántos ítems tiene cada uno','rubros'],
+ ['POST','/api/rubros','Crea un rubro al final; el código sale del nombre','crearRubro'],
+ ['PATCH','/api/rubros/{codigo}','Renombra (el código no cambia)','actualizarRubro'],
+ ['PUT','/api/rubros/orden','Recibe todos los códigos en el nuevo orden','ordenarRubros'],
+ ['DELETE','/api/rubros/{codigo}','Borra si no tiene ítems ni gasto y no es el último','borrarRubro'],
+ ['Catálogo de precios'],
+ ['GET','/api/catalogo','Ítems con su rubro y en cuántas líneas se usan','catalogo'],
+ ['POST','/api/catalogo','Crea un insumo (código en minúsculas)','crearItem'],
+ ['PUT','/api/catalogo/{codigo}','Cambia precio y vida útil: recalcula todas las cotizaciones','actualizarItem'],
+ ['PATCH','/api/catalogo/{codigo}','Renombra, cambia unidad o mueve de rubro','editarItem'],
+ ['DELETE','/api/catalogo/{codigo}','Borra si ninguna cotización lo usa','borrarItem'],
+ ['Parámetros'],
+ ['GET','/api/parametros','AIU, IVA y límites del semáforo','parametros'],
+ ['PUT','/api/parametros/{clave}','Cambia uno (verde nunca mayor que amarillo)','actualizarParametro'],
+ ['Tipos de proyecto'],
+ ['GET','/api/tipos-proyecto','Tipos con su % de utilidad y cuántas cotizaciones los usan','tipos'],
+ ['POST','/api/tipos-proyecto','Crea un tipo','crearTipo'],
+ ['PUT','/api/tipos-proyecto/{codigo}','Cambia solo el % de utilidad','actualizarTipo'],
+ ['PATCH','/api/tipos-proyecto/{codigo}','Cambia nombre y/o %','editarTipo'],
+ ['DELETE','/api/tipos-proyecto/{codigo}','Borra si no está en uso y no es el último','borrarTipo'],
+ ['Combustible'],
+ ['GET','/api/combustible','Galones por metro según diámetro','combustible'],
+ ['PUT','/api/combustible','Crea o actualiza un diámetro','guardarConsumo'],
+ ['DELETE','/api/combustible/{diametro}','Borra si ninguna cotización lo usa','borrarConsumo'],
+ ['Cotizaciones · Nivel 1'],
+ ['GET','/api/cotizaciones','Resumen de todas (o ?proyecto=PRY-001) con total y semáforo','cotizaciones'],
+ ['GET','/api/cotizaciones/{codigo}','Cotización completa calculada','cotizacion'],
+ ['PATCH','/api/cotizaciones/{codigo}','Cambia metros, días, diámetro, tipo, nombre o cliente','actualizarCotizacion'],
+ ['PUT','/api/cotizaciones/{codigo}/lineas','Reemplaza todas las líneas de una vez','reemplazarLineas'],
+ ['POST','/api/cotizaciones/{codigo}/duplicar','Copia la cotización dentro del mismo proyecto','duplicar'],
+ ['DELETE','/api/cotizaciones/{codigo}','Borra (cada proyecto conserva al menos una)','borrar'],
+ ['Proyectos'],
+ ['GET','/api/proyectos','Cada proyecto con su presupuesto consolidado','proyectos'],
+ ['GET','/api/proyectos/{codigo}','Detalle con cotizaciones y rubros','proyecto'],
+ ['POST','/api/proyectos','Crea el proyecto y su primera cotización juntos','crearProyecto'],
+ ['POST','/api/proyectos/{codigo}/actividades','Añade una cotización copiando las líneas de una plantilla','crearActividad'],
+ ['PATCH','/api/proyectos/{codigo}','Edita datos o etapa','actualizarProyecto'],
+ ['DELETE','/api/proyectos/{codigo}','Borra el proyecto y todo lo suyo','borrarProyecto'],
+ ['Control de obra · Nivel 2'],
+ ['GET','/api/cotizaciones/{codigo}/control','Presupuesto vs. real, semáforos, utilidad, rendimiento','control'],
+ ['PUT','/api/cotizaciones/{codigo}/control','Guarda metros y días reales y el gasto por rubro','guardarEjecucion'],
+ ['PUT','/api/cotizaciones/{codigo}/desgaste/{item}','Registra metros usados y bajas de la broca','registrarDesgaste'],
+ ['DELETE','/api/cotizaciones/{codigo}/desgaste/{item}','Quita ese registro','quitarDesgaste'],
+ ['Utilidades'],
+ ['POST','/api/restaurar','Vuelve a los datos originales del caso','restaurar'],
+ ['GET','/api/salud','Comprueba que el servidor responde','—'],
+ ['GET','/{cualquier ruta}','Fuera de /api: entrega archivos de dist/ o index.html','—'],
+];
+$('#tep tbody').innerHTML = E.map(r => r.length===1 ? `<tr class="grp"><td colspan="4">${r[0]}</td></tr>` : `<tr><td data-l="Método"><span class="m ${r[0]}">${r[0]}</span></td><td data-l="Ruta"><code>${r[1]}</code></td><td data-l="Qué hace">${r[2]}</td><td data-l="Función"><code>${r[3]==='—'?'—':'api.'+r[3]}</code></td></tr>`).join('');
+
+/* ---------------- BASE DE DATOS ---------------- */
+const TB = {
+ rubros:{x:20,y:20,c:[['codigo','pk'],['nombre'],['orden']],d:'Los 7 grupos del presupuesto (Equipos, Materiales, Mano de obra…) y su orden.'},
+ items_catalogo:{x:240,y:20,c:[['codigo','pk'],['nombre'],['rubro','fk'],['unidad'],['precio_unitario'],['vida_util_m']],d:'Los 13 insumos con su precio. Fuente única de precios. vida_util_m solo para la broca.'},
+ tipos_proyecto:{x:500,y:20,c:[['codigo','pk'],['nombre'],['pct_utilidad']],d:'Los tipos de proyecto y su % de utilidad.'},
+ consumo_combustible:{x:720,y:20,c:[['diametro_pulg','pk'],['galones_por_metro']],d:'Galones de ACPM por metro según el diámetro.'},
+ parametros:{x:920,y:20,c:[['clave','pk'],['valor'],['nombre'],['descripcion']],d:'% de administración, imprevistos, IVA y límites del semáforo. Se leen por clave.'},
+ lineas_cotizacion:{x:240,y:210,c:[['id','pk'],['cotizacion','fk'],['item','fk'],['regla'],['factor'],['orden']],d:'Cada línea: qué insumo, con qué regla y qué factor. Guarda el código, no el precio.'},
+ cotizaciones:{x:500,y:210,c:[['codigo','pk'],['proyecto','fk'],['tipo_proyecto','fk'],['metros'],['diametro_pulg'],['dias']],d:'Cada actividad cotizada: metros, diámetro, días y tipo. También nombre, cliente y fechas.'},
+ proyectos:{x:800,y:210,c:[['codigo','pk'],['nombre'],['cliente'],['estado'],['color']],d:'Las obras. Agrupan cotizaciones. estado: cotización, en ejecución o terminado.'},
+ gastos_reales:{x:20,y:360,c:[['cotizacion','fk'],['rubro','fk'],['valor']],d:'Nivel 2: lo que de verdad se gastó en cada rubro.'},
+ desgaste_real:{x:260,y:390,c:[['cotizacion','fk'],['item','fk'],['metros_usados'],['bajas']],d:'Nivel 2 opcional: uso real de herramientas con vida útil.'},
+ ejecuciones:{x:620,y:390,c:[['cotizacion','pk'],['metros_reales'],['dias_reales']],d:'Nivel 2: metros y días reales (una por cotización).'},
+};
+const TW = 190, TH = r => 34 + r.c.length*19;
+const FK = [['items_catalogo','rubros'],['lineas_cotizacion','items_catalogo'],['lineas_cotizacion','cotizaciones'],['cotizaciones','tipos_proyecto'],['cotizaciones','proyectos'],['gastos_reales','rubros'],['gastos_reales','cotizaciones'],['desgaste_real','items_catalogo'],['desgaste_real','cotizaciones'],['ejecuciones','cotizaciones'],['cotizaciones','consumo_combustible',1]];
+{
+  const box = n => { const t=TB[n]; return {x:t.x,y:t.y,w:TW,h:TH(t)}; };
+  const pt = (a,b) => { const ac={x:a.x+a.w/2,y:a.y+a.h/2}, bc={x:b.x+b.w/2,y:b.y+b.h/2}, dx=bc.x-ac.x, dy=bc.y-ac.y;
+    if (Math.abs(dy)*1.6 > Math.abs(dx)) return [ac.x+dx*.15, dy>0?a.y+a.h:a.y, bc.x-dx*.15, dy>0?b.y:b.y+b.h, 'v'];
+    return [dx>0?a.x+a.w:a.x, ac.y, dx>0?b.x:b.x+b.w, bc.y, 'h']; };
+  let s = `<defs><marker id="ea" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--azul)"/></marker></defs>`;
+  s += `<text x="1080" y="14" text-anchor="end" style="font:600 13px Inter;fill:var(--mut)">Maestros de la empresa</text><text x="1080" y="204" text-anchor="end" style="font:600 13px Inter;fill:var(--mut)">La obra</text><text x="1080" y="384" text-anchor="end" style="font:600 13px Inter;fill:var(--mut)">Lo que pasó de verdad</text>`;
+  s += `<line x1="10" y1="192" x2="1090" y2="192" stroke="var(--line)"/><line x1="10" y1="352" x2="1090" y2="352" stroke="var(--line)"/>`;
+  FK.forEach(([a,b,v]) => { const [x1,y1,x2,y2,o] = pt(box(a),box(b)); const c = o==='v' ? `C${x1} ${(y1+y2)/2} ${x2} ${(y1+y2)/2}` : `C${(x1+x2)/2} ${y1} ${(x1+x2)/2} ${y2}`;
+    s += `<path d="M${x1} ${y1} ${c} ${x2} ${y2}" fill="none" stroke="var(--azul)" stroke-width="1.6" ${v?'stroke-dasharray="5 4"':''} marker-end="url(#ea)"/>`; });
+  Object.entries(TB).forEach(([n,t]) => { const h=TH(t);
+    s += `<rect x="${t.x}" y="${t.y}" width="${TW}" height="${h}" rx="10" fill="var(--card)" stroke="var(--ink)" stroke-width="1.3"/><rect x="${t.x}" y="${t.y}" width="${TW}" height="26" rx="10" fill="var(--soft)"/><text class="tt" x="${t.x+10}" y="${t.y+18}">${n}</text>`;
+    t.c.forEach(([c,k],i) => { s += `<text x="${t.x+10}" y="${t.y+44+i*19}">${k==='pk'?'<tspan class="pk">PK </tspan>':k==='fk'?'<tspan class="fk">→ </tspan>':'  '}${c}</text>`; }); });
+  $('#er').innerHTML = s;
+  $('#ttab').innerHTML = Object.entries(TB).map(([n,t]) => `<tr><td data-l="Tabla"><code>${n}</code></td><td data-l="Guarda">${t.d}</td></tr>`).join('');
+}
+
+/* ---------------- MOTOR ---------------- */
+const M = 120, Dd = 6;
+const LIN = [
+ ['Compresor','Equipos','1 × 6 días',6,'día',450000],
+ ['Perforadora','Equipos','1 × 6 días',6,'día',350000],
+ ['Broca 4"','Equipos','120 m ÷ 1.000 m de vida',0.12,'unidad',2400000],
+ ['Barra de anclaje','Materiales','1 × 120 m',120,'metro',38000],
+ ['Cemento lechada','Materiales','fija',60,'bulto',34000],
+ ['Platina y tuerca','Materiales','fija',20,'unidad',45000],
+ ['Operador','Mano de obra','1 × 6 días',6,'día',180000],
+ ['Ayudantes','Mano de obra','3 × 6 días',18,'día',95000],
+ ['Residente','Mano de obra','1 × 6 días',6,'día',250000],
+ ['Movilización','Transporte','fija',2,'viaje',800000],
+ ['ACPM','Combustible','120 m × 0,45 gal/m',54,'galón',16500],
+ ['Alimentación','Alimentación','5 × 6 días',30,'persona-día',28000],
+ ['Peajes','Diversos','fija',4,'paso',18000],
+];
+$('#tlin tbody').innerHTML = LIN.map(([n,r,c,q,u,p]) => `<tr><td data-l="Ítem">${n}</td><td data-l="Rubro">${r}</td><td data-l="Cálculo">${c}</td><td class="n" data-l="Cantidad">${num(q)} ${u}</td><td class="n" data-l="Precio">${fmt(p)}</td><td class="n" data-l="Subtotal"><b>${fmt(q*p)}</b></td></tr>`).join('');
+const RUB = ['Equipos','Materiales','Mano de obra','Transporte','Combustible','Alimentación','Diversos'];
+const REAL = [5500000,7350000,4850000,1600000,1060000,980000,72000];
+const PRES = RUB.map(r => LIN.filter(l => l[1]===r).reduce((s,l) => s + l[3]*l[5], 0));
+const CD = PRES.reduce((a,b)=>a+b,0), A = CD*.10, I = CD*.05, U = CD*.12, IVA = U*.19, TOT = CD+A+I+U+IVA;
+$('#tlin tbody').insertAdjacentHTML('beforeend', `<tr><td colspan="5" data-l=""><b>Costos directos (CD)</b></td><td class="n" data-l="Total"><b>${fmt(CD)}</b></td></tr>`);
+$('#total').innerHTML = `${fmt2(TOT)}<div style="font-size:14px;font-weight:500;color:var(--mut);letter-spacing:0;margin-top:6px">valor total de la cotización · ${fmt(TOT/M)} por metro</div>`;
+const PZ = [['CD',CD,'var(--azul)'],['A 10 %',A,'var(--oliva)'],['I 5 %',I,'var(--amar)'],['U 12 %',U,'var(--cafe)'],['IVA 19 % de U',IVA,'var(--acc)']];
+$('#pila').innerHTML = PZ.map(([l,v,c]) => `<div style="width:${v/TOT*100}%;background:${c}" title="${l}">${v/TOT>.07?l.split(' ')[0]:''}</div>`).join('');
+$('#ley').innerHTML = PZ.map(([l,v,c]) => `<div><i style="background:${c}"></i>${l}<b>${fmt2(v)}</b></div>`).join('');
+const RT = REAL.reduce((a,b)=>a+b,0), SOB = RT-CD, EXC = Math.max(SOB-I,0), UR = U-EXC;
+$('#regla').innerHTML = `
+ <div class="leyenda" style="margin:10px 0"><div>Presupuesto (CD)<b>${fmt(CD)}</b></div><div>Gasto real<b>${fmt(RT)}</b></div><div>Sobrecosto<b style="color:var(--rojo)">${fmt(SOB)} · +${num(SOB/CD*100)} %</b></div></div>
+ <p class="lbl">Imprevistos disponibles: ${fmt(I)}</p>
+ <div class="vaso"><div style="width:${I/SOB*100*.82}%;background:var(--amar)">absorben ${fmt(I)}</div><div style="width:${EXC/SOB*100*.82+4}%;background:var(--rojo)" title="exceso">${fmt(EXC)}</div></div>
+ <p style="font-size:15px;margin:0">Los imprevistos se agotan y sobran <b>${fmt(EXC)}</b>, que salen de la utilidad.</p>
+ <div class="leyenda" style="margin-top:12px"><div>Utilidad presupuestada<b>${fmt(U)}</b></div><div>Utilidad real<b style="color:var(--rojo)">${fmt(UR)}</b></div><div>Pérdida<b>−${num(EXC/U*100)} %</b></div></div>`;
+const semf = d => d <= 0 ? 'verde' : d <= 10 ? 'amarillo' : 'rojo';
+const MX = Math.max(...PRES,...REAL);
+$('#barras').innerHTML = RUB.map((r,i) => { const dv = (REAL[i]-PRES[i])/PRES[i]*100, s = semf(dv);
+  return `<div class="br"><span class="nm">${r}</span><span class="pista"><span class="p" style="width:${PRES[i]/MX*100}%" title="Presupuestado ${fmt(PRES[i])}"></span><span class="r" style="width:${REAL[i]/MX*100}%" title="Real ${fmt(REAL[i])}"></span></span><span class="v">${dv>0?'+':dv<0?'−':''}${num(Math.abs(dv))} %</span><span class="sem s-${s}">${s}</span></div>`; }).join('')
+ + `<div class="br" style="border-top:1px solid var(--line);padding-top:10px"><span class="nm">Total</span><span style="font-size:14px;color:var(--mut)">${fmt(CD)} → ${fmt(RT)}</span><span class="v"><b>+${num(SOB/CD*100)} %</b></span><span class="sem s-${semf(SOB/CD*100)}">${semf(SOB/CD*100)}</span></div>`;
+
+/* ---------------- RUTAS Y COMPONENTES ---------------- */
+const RU = [
+ ['/','ProyectoDetalle.tsx','proyecto, crearActividad, duplicar, borrar, actualizarProyecto, borrarProyecto','p_res'],
+ ['/proyectos','Proyectos.tsx','proyectos, cotizaciones, crearProyecto','p_pry'],
+ ['/proyectos/:codigo','AbrirProyecto','ninguno: activa el proyecto y redirige a /','p_res'],
+ ['/cotizacion','Cotizador.tsx','cotizacion, tipos, combustible, catalogo, actualizarCotizacion, reemplazarLineas, actualizarItem, duplicar','p_cot'],
+ ['/control','Control.tsx','control, parametros, guardarEjecucion, registrarDesgaste, quitarDesgaste','p_ctl'],
+ ['/catalogo','Catalogo.tsx','catalogo, rubros, actualizarItem, crearItem','p_cat'],
+ ['/rubros','Maestros.tsx','rubros, tipos, catalogo y todo el CRUD de rubros, ítems y tipos','p_mae'],
+ ['/parametros','Parametros.tsx','parametros, tipos, combustible, actualizarParametro, actualizarTipo, guardarConsumo, borrarConsumo','p_par'],
+ ['/guia','Guia.tsx','control, combustible','p_gui'],
+ ['cualquier otra','ProyectoDetalle.tsx','igual que /','p_res'],
+];
+$('#trut tbody').innerHTML = RU.map(([u,f,a]) => `<tr><td data-l="URL"><code>${u}</code></td><td data-l="Archivo" class="mono">${f}</td><td data-l="Pide">${a}</td></tr>`).join('');
+const CO = ['layout','barra','menu','panel','selector','cabeza','form','bienv','ui','ilus','logo'];
+$('#tcomp tbody').innerHTML = CO.map(id => { const n=B[id]; return `<tr><td data-l="Componente"><button class="chip" data-go="${id}">${n.f}</button></td><td data-l="Qué es">${n.d.split('. ')[0].replace(/</g,'&lt;')}.</td><td data-l="Lo usan">${n.in.map(i=>B[i].f).join(', ')||'—'}</td></tr>`; }).join('');
+$('#tcomp').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) elegir(b.dataset.go, true); });
+
+/* ---------------- ALERTAS ---------------- */
+const AL = [
+ ['Una cotización no se pudo calcular','crítica','Cotizador','no'],
+ ['Rubro en amarillo / en rojo','advertencia / crítica','Control','sí: Equipos (amarillo); Mano de obra, Combustible, Alimentación (rojo)'],
+ ['El sobrecosto superó los imprevistos','crítica','Control','sí: por $ 116.950'],
+ ['Se perdió utilidad (más de 10 % = crítica)','advertencia / crítica','Control','sí: −4,81 %, advertencia'],
+ ['Rendimiento por debajo de lo planeado','advertencia / crítica','Control','sí: −14,29 %, crítica'],
+ ['Proyecto "En ejecución" sin gasto real','info','Control','no'],
+ ['Proyecto "En cotización" con gasto real','info','Resumen','no'],
+];
+$('#tal').innerHTML = AL.map(r => `<tr><td data-l="Regla">${r[0]}</td><td data-l="Gravedad">${r[1]}</td><td data-l="Lleva a">${r[2]}</td><td data-l="Hoy">${r[3]}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>
