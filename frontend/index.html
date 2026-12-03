@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ethos IA · Cotizador y control de obra</title>
+    <meta name="theme-color" content="#F4F4F1" />
+    <!--
+      Cargador de entrada (5 s en total).
+      Va en el HTML, no en React, para que aparezca en el primer pintado,
+      antes de que cargue el JavaScript. El script del final lo retira.
+      Línea de tiempo: 0,2–2,5 s el logo se dibuja trazo a trazo · 2–3,2 s
+      entra el texto · 0,3–4,4 s se llena la barra · 4,5–5 s salida.
+    -->
+    <style>
+      html.cargando, html.cargando body { overflow: hidden; }
+
+      .cargador {
+        position: fixed; inset: 0; z-index: 2147483647;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        background: #F5F4F0;
+        font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        color: #18171C;
+        -webkit-font-smoothing: antialiased;
+        transition: opacity .5s ease;
+      }
+      .cargador.salida { opacity: 0; pointer-events: none; }
+
+      /* Logo: cada trazo se dibuja con stroke-dashoffset (pathLength = 1) */
+      .cargador__logo { width: 56px; height: auto; overflow: visible; }
+      .cargador__logo .t { stroke-dasharray: 1; stroke-dashoffset: 1; animation: cg-trazo var(--d, .6s) cubic-bezier(.65, 0, .35, 1) var(--w, 0s) forwards; }
+      .cargador__logo .t1 { --w: .2s;  --d: 1.4s; }
+      .cargador__logo .t2 { --w: .6s;  --d: 1.2s; }
+      .cargador__logo .t3 { --w: .9s;  --d: 1.3s; }
+      .cargador__logo .t4 { --w: 1.8s; --d: .5s; }
+      .cargador__logo .t5 { --w: 2s;   --d: .5s; }
+      .cargador__logo .punto { opacity: 0; animation: cg-aparecer .8s ease .8s forwards; }
+
+      .cargador__nombre {
+        margin-top: 16px; font-size: 13px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase;
+        color: #74727A; opacity: 0;
+        animation: cg-aparecer 1.2s ease 2s forwards;
+      }
+
+      .cargador__barra {
+        position: relative; margin-top: 18px; width: 96px; height: 2px;
+        border-radius: 999px; background: rgba(116, 114, 122, .14); overflow: hidden;
+      }
+      .cargador__barra::before {
+        content: ''; position: absolute; inset: 0; border-radius: inherit; background: #6C3B1F;
+        transform-origin: left; transform: scaleX(0);
+        animation: cg-barra 4.1s cubic-bezier(.45, .05, .25, 1) .3s forwards;
+      }
+
+      @keyframes cg-trazo { to { stroke-dashoffset: 0; } }
+      @keyframes cg-aparecer { to { opacity: 1; } }
+      @keyframes cg-barra { to { transform: scaleX(1); } }
+
+      @media (prefers-reduced-motion: reduce) {
+        .cargador *, .cargador *::before { animation-duration: .01s !important; animation-delay: 0s !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="cargador" id="cargador" role="status" aria-live="polite" aria-label="Cargando">
+      <svg class="cargador__logo" viewBox="7 6 54 44" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path class="t t1" pathLength="1" d="M17.6 15.4 A16.2 16.2 0 0 1 39.6 15.4" stroke="#9DAD10" stroke-width="6" />
+        <circle class="punto" cx="12.3" cy="24.4" r="3.5" fill="#149BD7" />
+        <path class="t t2" pathLength="1" d="M11.6 31.4 A17.4 17.4 0 0 0 23 44.6" stroke="#149BD7" stroke-width="6.4" />
+        <path class="t t3" pathLength="1" d="M28.6 28 H46 A17.4 17.4 0 0 1 32 45.1" stroke="#9DAD10" stroke-width="6.4" />
+        <path class="t t4" pathLength="1" d="M50.4 13.4 L51.6 26" stroke="#6C3B1F" stroke-width="3.2" stroke-linecap="butt" />
+        <path class="t t5" pathLength="1" d="M44 19.8 H59" stroke="#6C3B1F" stroke-width="2.8" stroke-linecap="butt" />
+      </svg>
+      <div class="cargador__nombre">Ingeniería</div>
+      <div class="cargador__barra" aria-hidden="true"></div>
+    </div>
+    <script>
+      // Retira el cargador a los 5 s: 4,5 s de animación + 0,5 s de salida.
+      (function () {
+        var el = document.getElementById('cargador')
+        document.documentElement.classList.add('cargando')
+        setTimeout(function () {
+          el.classList.add('salida')
+          document.documentElement.classList.remove('cargando')
+          setTimeout(function () { el.remove() }, 500)
+        }, 4500)
+      })()
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

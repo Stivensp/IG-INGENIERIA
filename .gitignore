@@ -1,0 +1,21 @@
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/ethos.db
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Editor / sistema
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Notas personales y archivos locales
+PREPARACION_PRESENTACION.md
+backend/server.log
+ref/
+Reto_tecnico_Ethos_IA_Cotizador.docx

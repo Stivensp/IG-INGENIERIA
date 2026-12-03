@@ -1,0 +1,414 @@
+{
+  "_descripcion": "Datos iniciales del sistema. Es la ÚNICA fuente de valores del caso: el código no contiene precios ni porcentajes. Se cargan en la base de datos SQLite al iniciar (o al restaurar).",
+  "rubros": [
+    {
+      "codigo": "equipos",
+      "nombre": "Equipos",
+      "orden": 1
+    },
+    {
+      "codigo": "materiales",
+      "nombre": "Materiales",
+      "orden": 2
+    },
+    {
+      "codigo": "mano_obra",
+      "nombre": "Mano de obra",
+      "orden": 3
+    },
+    {
+      "codigo": "transporte",
+      "nombre": "Transporte",
+      "orden": 4
+    },
+    {
+      "codigo": "combustible",
+      "nombre": "Combustible",
+      "orden": 5
+    },
+    {
+      "codigo": "alimentacion",
+      "nombre": "Alimentación e hidratación",
+      "orden": 6
+    },
+    {
+      "codigo": "diversos",
+      "nombre": "Diversos",
+      "orden": 7
+    }
+  ],
+  "catalogo": [
+    {
+      "codigo": "compresor",
+      "nombre": "Compresor",
+      "rubro": "equipos",
+      "unidad": "día",
+      "precio_unitario": "450000"
+    },
+    {
+      "codigo": "perforadora",
+      "nombre": "Perforadora",
+      "rubro": "equipos",
+      "unidad": "día",
+      "precio_unitario": "350000"
+    },
+    {
+      "codigo": "broca_4",
+      "nombre": "Broca de 4\"",
+      "rubro": "equipos",
+      "unidad": "unidad",
+      "precio_unitario": "2400000",
+      "vida_util_m": "1000"
+    },
+    {
+      "codigo": "barra_anclaje",
+      "nombre": "Barra de anclaje",
+      "rubro": "materiales",
+      "unidad": "metro",
+      "precio_unitario": "38000"
+    },
+    {
+      "codigo": "cemento_lechada",
+      "nombre": "Cemento para lechada",
+      "rubro": "materiales",
+      "unidad": "bulto 50 kg",
+      "precio_unitario": "34000"
+    },
+    {
+      "codigo": "platina_tuerca",
+      "nombre": "Platina + tuerca de anclaje",
+      "rubro": "materiales",
+      "unidad": "unidad",
+      "precio_unitario": "45000"
+    },
+    {
+      "codigo": "operador",
+      "nombre": "Operador de perforadora",
+      "rubro": "mano_obra",
+      "unidad": "día",
+      "precio_unitario": "180000"
+    },
+    {
+      "codigo": "ayudante",
+      "nombre": "Ayudante",
+      "rubro": "mano_obra",
+      "unidad": "día",
+      "precio_unitario": "95000"
+    },
+    {
+      "codigo": "residente",
+      "nombre": "Residente de obra",
+      "rubro": "mano_obra",
+      "unidad": "día",
+      "precio_unitario": "250000"
+    },
+    {
+      "codigo": "movilizacion",
+      "nombre": "Movilización de equipos",
+      "rubro": "transporte",
+      "unidad": "viaje",
+      "precio_unitario": "800000"
+    },
+    {
+      "codigo": "acpm",
+      "nombre": "ACPM",
+      "rubro": "combustible",
+      "unidad": "galón",
+      "precio_unitario": "16500"
+    },
+    {
+      "codigo": "alimentacion",
+      "nombre": "Alimentación e hidratación",
+      "rubro": "alimentacion",
+      "unidad": "persona-día",
+      "precio_unitario": "28000"
+    },
+    {
+      "codigo": "peaje",
+      "nombre": "Peaje",
+      "rubro": "diversos",
+      "unidad": "paso",
+      "precio_unitario": "18000"
+    }
+  ],
+  "parametros": [
+    {
+      "clave": "pct_administracion",
+      "valor": "10",
+      "nombre": "Administración",
+      "descripcion": "Porcentaje sobre los costos directos (CD)."
+    },
+    {
+      "clave": "pct_imprevistos",
+      "valor": "5",
+      "nombre": "Imprevistos",
+      "descripcion": "Porcentaje sobre CD. Absorbe primero los sobrecostos de la obra."
+    },
+    {
+      "clave": "pct_iva",
+      "valor": "19",
+      "nombre": "IVA",
+      "descripcion": "Porcentaje aplicado solo sobre la utilidad (régimen AIU)."
+    },
+    {
+      "clave": "umbral_verde",
+      "valor": "0",
+      "nombre": "Semáforo · límite verde",
+      "descripcion": "Desviación máxima (%) para verde. Verde si la desviación es menor o igual."
+    },
+    {
+      "clave": "umbral_amarillo",
+      "valor": "10",
+      "nombre": "Semáforo · límite amarillo",
+      "descripcion": "Desviación máxima (%) para amarillo. Rojo si la supera."
+    }
+  ],
+  "tipos_proyecto": [
+    {
+      "codigo": "construccion_mano_obra",
+      "nombre": "Construcción solo mano de obra",
+      "pct_utilidad": "30"
+    },
+    {
+      "codigo": "construccion_materiales",
+      "nombre": "Construcción con materiales",
+      "pct_utilidad": "12"
+    },
+    {
+      "codigo": "consultoria",
+      "nombre": "Consultoría",
+      "pct_utilidad": "20"
+    }
+  ],
+  "consumo_combustible": [
+    {
+      "diametro_pulg": "3",
+      "galones_por_metro": "0.30"
+    },
+    {
+      "diametro_pulg": "4",
+      "galones_por_metro": "0.45"
+    },
+    {
+      "diametro_pulg": "6",
+      "galones_por_metro": "0.70"
+    }
+  ],
+  "proyectos": [
+    {
+      "codigo": "PRY-001",
+      "nombre": "Estabilización talud km 18",
+      "cliente": "Cliente ficticio",
+      "ubicacion": "Vía de montaña · km 18 (ficticio)",
+      "descripcion": "Estabilización de talud con anclajes pasivos. Proyecto del reto técnico.",
+      "estado": "en_ejecucion",
+      "color": "rosa"
+    },
+    {
+      "codigo": "PRY-002",
+      "nombre": "Muro anclado · sector La Esperanza",
+      "cliente": "Constructora ficticia",
+      "ubicacion": "Zona urbana (ficticia)",
+      "descripcion": "Proyecto de ejemplo para mostrar la navegación entre proyectos. Valores ficticios.",
+      "estado": "cotizacion",
+      "color": "lavanda"
+    }
+  ],
+  "cotizaciones": [
+    {
+      "codigo": "COT-001",
+      "nombre": "Anclajes de talud — perforación 120 m",
+      "cliente": "Cliente ficticio",
+      "descripcion": "Perforación de 120 metros lineales para anclajes de un talud, diámetro 4\", en 6 días.",
+      "metros": "120",
+      "diametro_pulg": "4",
+      "dias": "6",
+      "tipo_proyecto": "construccion_materiales",
+      "lineas": [
+        {
+          "item": "compresor",
+          "regla": "por_dia",
+          "factor": "1",
+          "nota": "1 equipo × días"
+        },
+        {
+          "item": "perforadora",
+          "regla": "por_dia",
+          "factor": "1",
+          "nota": "1 equipo × días"
+        },
+        {
+          "item": "broca_4",
+          "regla": "desgaste",
+          "factor": "1",
+          "nota": "Solo el desgaste: precio ÷ vida útil × metros"
+        },
+        {
+          "item": "barra_anclaje",
+          "regla": "por_metro",
+          "factor": "1",
+          "nota": "1 m de barra por metro perforado"
+        },
+        {
+          "item": "cemento_lechada",
+          "regla": "fija",
+          "factor": "60",
+          "nota": "60 bultos"
+        },
+        {
+          "item": "platina_tuerca",
+          "regla": "fija",
+          "factor": "20",
+          "nota": "20 anclajes"
+        },
+        {
+          "item": "operador",
+          "regla": "por_dia",
+          "factor": "1",
+          "nota": "1 persona × días"
+        },
+        {
+          "item": "ayudante",
+          "regla": "por_dia",
+          "factor": "3",
+          "nota": "3 personas × días"
+        },
+        {
+          "item": "residente",
+          "regla": "por_dia",
+          "factor": "1",
+          "nota": "1 persona × días"
+        },
+        {
+          "item": "movilizacion",
+          "regla": "fija",
+          "factor": "2",
+          "nota": "Ida y regreso"
+        },
+        {
+          "item": "acpm",
+          "regla": "combustible",
+          "factor": "1",
+          "nota": "Metros × galones/m según diámetro"
+        },
+        {
+          "item": "alimentacion",
+          "regla": "por_dia",
+          "factor": "5",
+          "nota": "5 personas × días"
+        },
+        {
+          "item": "peaje",
+          "regla": "fija",
+          "factor": "4",
+          "nota": "4 pasos"
+        }
+      ],
+      "ejecucion": {
+        "metros_reales": "120",
+        "dias_reales": "7",
+        "gastos": {
+          "equipos": "5500000",
+          "materiales": "7350000",
+          "mano_obra": "4850000",
+          "transporte": "1600000",
+          "combustible": "1060000",
+          "alimentacion": "980000",
+          "diversos": "72000"
+        }
+      },
+      "proyecto": "PRY-001"
+    },
+    {
+      "codigo": "COT-002",
+      "nombre": "Anclajes muro — perforación 80 m",
+      "cliente": "Constructora ficticia",
+      "descripcion": "Perforación de 80 metros para anclajes de muro, diámetro 3\", en 4 días (ejemplo).",
+      "metros": "80",
+      "diametro_pulg": "3",
+      "dias": "4",
+      "tipo_proyecto": "construccion_mano_obra",
+      "lineas": [
+        {
+          "item": "compresor",
+          "regla": "por_dia",
+          "factor": "1",
+          "nota": "1 equipo × días"
+        },
+        {
+          "item": "perforadora",
+          "regla": "por_dia",
+          "factor": "1",
+          "nota": "1 equipo × días"
+        },
+        {
+          "item": "broca_4",
+          "regla": "desgaste",
+          "factor": "1",
+          "nota": "Solo el desgaste: precio ÷ vida útil × metros"
+        },
+        {
+          "item": "barra_anclaje",
+          "regla": "por_metro",
+          "factor": "1",
+          "nota": "1 m de barra por metro perforado"
+        },
+        {
+          "item": "cemento_lechada",
+          "regla": "fija",
+          "factor": "40",
+          "nota": "40 bultos"
+        },
+        {
+          "item": "platina_tuerca",
+          "regla": "fija",
+          "factor": "16",
+          "nota": "16 anclajes"
+        },
+        {
+          "item": "operador",
+          "regla": "por_dia",
+          "factor": "1",
+          "nota": "1 persona × días"
+        },
+        {
+          "item": "ayudante",
+          "regla": "por_dia",
+          "factor": "2",
+          "nota": "2 personas × días"
+        },
+        {
+          "item": "residente",
+          "regla": "por_dia",
+          "factor": "1",
+          "nota": "1 persona × días"
+        },
+        {
+          "item": "movilizacion",
+          "regla": "fija",
+          "factor": "2",
+          "nota": "Ida y regreso"
+        },
+        {
+          "item": "acpm",
+          "regla": "combustible",
+          "factor": "1",
+          "nota": "Metros × galones/m según diámetro"
+        },
+        {
+          "item": "alimentacion",
+          "regla": "por_dia",
+          "factor": "4",
+          "nota": "4 personas × días"
+        },
+        {
+          "item": "peaje",
+          "regla": "fija",
+          "factor": "2",
+          "nota": "2 pasos"
+        }
+      ],
+      "proyecto": "PRY-002"
+    }
+  ]
+}
